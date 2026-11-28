@@ -28,6 +28,8 @@ function downloadCSV(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
+const VAT_RATE = 7.5; // Nigerian VAT, already included in the menu prices.
+
 const PERIODS = [
   { key: "today", label: "Today" },
   { key: "yesterday", label: "Yesterday" },
@@ -147,25 +149,43 @@ export default function Reports() {
   }
 
   function printReceipt(sale) {
-    const rows = sale.items.map((it) => `<tr><td>${it.qty} × ${it.name}</td><td style="text-align:right;">${fmt(it.price * it.qty)}</td></tr>`).join("");
+    const tax = Math.round((sale.total * VAT_RATE) / (100 + VAT_RATE));
+    const cust = sale.customer_id ? customerName(sale.customer_id) : null;
+    const rows = sale.items
+      .map((it) => {
+        const [base, ...mods] = String(it.name).split(" · ");
+        const modLine = mods.length ? `<tr><td colspan="2" style="padding-left:12px;color:#555;font-size:12px;">${mods.join(", ")}</td></tr>` : "";
+        return `<tr><td>${it.qty} × ${base}</td><td style="text-align:right;">${fmt(it.price * it.qty)}</td></tr>${modLine}`;
+      })
+      .join("");
     const win = window.open("", "receipt", "width=380,height=600");
     if (!win) return;
     win.document.write(`
-      <html><head><title>Receipt</title>
-      <style>body{font-family:monospace;padding:16px;} h2{text-align:center;} table{width:100%;font-size:13px;} td{padding:3px 0;} .line{border-top:1px dashed #999;margin:8px 0;} .total{font-weight:bold;}</style>
+      <html><head><title>Receipt #${sale.id}</title>
+      <style>body{font-family:monospace;padding:16px;} h2{text-align:center;margin:0;} table{width:100%;font-size:13px;} td{padding:3px 0;} .line{border-top:1px dashed #999;margin:8px 0;} .total{font-weight:bold;font-size:15px;} .meta{font-size:12px;} .c{text-align:center;}</style>
       </head><body>
       <h2>Strobrie</h2>
-      <div style="text-align:center;font-size:12px;">${new Date(sale.timestamp).toLocaleString()}<br/>Served by ${staffName(sale.staff_id)}${sale.voided ? " — VOIDED" : ""}</div>
+      <div class="meta c">HFIA Garden, Off Tafawa Balewa Way, Garki, Abuja<br/>www.strobrie.com &middot; 0809 070 1995 / 0802 912 5229</div>
+      <div class="line"></div>
+      <div class="meta">
+        Sale #${sale.id}<br/>
+        ${new Date(sale.timestamp).toLocaleString()}<br/>
+        Served by ${staffName(sale.staff_id)}${sale.offline ? " (synced from offline)" : ""}
+        ${sale.voided ? `<br/><strong>*** VOIDED ***</strong>` : ""}
+      </div>
       <div class="line"></div>
       <table>${rows}</table>
       <div class="line"></div>
       <table>
         <tr><td>Subtotal</td><td style="text-align:right;">${fmt(sale.subtotal)}</td></tr>
-        ${sale.discount > 0 ? `<tr><td>Loyalty discount</td><td style="text-align:right;">-${fmt(sale.discount)}</td></tr>` : ""}
+        ${sale.discount > 0 ? `<tr><td>Loyalty discount${sale.points_redeemed ? ` (${sale.points_redeemed} pts)` : ""}</td><td style="text-align:right;">-${fmt(sale.discount)}</td></tr>` : ""}
         <tr class="total"><td>Total</td><td style="text-align:right;">${fmt(sale.total)}</td></tr>
-        <tr><td>${sale.payment_method}</td><td></td></tr>
+        <tr><td>Tax inc. ${VAT_RATE}%</td><td style="text-align:right;">${fmt(tax)}</td></tr>
+        <tr><td>Paid &middot; ${sale.payment_method}</td><td style="text-align:right;">${fmt(sale.total)}</td></tr>
+        ${cust ? `<tr><td>${cust}</td><td style="text-align:right;">+${sale.points_earned} pts</td></tr>` : ""}
       </table>
       <div class="line"></div>
+      <div class="meta c">${sale.voided ? "This sale was voided." : "Thank you!"}</div>
       <script>window.print();<\/script>
       </body></html>
     `);
