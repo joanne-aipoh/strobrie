@@ -186,7 +186,9 @@ export default function Reports() {
       </table>
       <div class="line"></div>
       <div class="meta c">${sale.voided ? "This sale was voided." : "Thank you!"}</div>
-      <script>window.print();<\/script>
+      <div class="c" style="margin-top:14px;">
+        <button onclick="window.print()" style="font-family:inherit;font-size:13px;padding:7px 16px;border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer;">Print</button>
+      </div>
       </body></html>
     `);
     win.document.close();
