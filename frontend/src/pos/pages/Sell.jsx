@@ -375,6 +375,7 @@ export default function Sell() {
   const { currentStaff, canManageOps, staffList } = usePosAuth();
   // Staff need a front-desk/manager PIN to close a tab or reduce its total.
   const [pendingApproval, setPendingApproval] = useState(null); // { label, run }
+  const [showBill, setShowBill] = useState(false); // customer-facing bill overlay (for screenshots)
   const [modifierProduct, setModifierProduct] = useState(null); // product being configured
   const [search, setSearch] = useState("");
   const approvers = (staffList || []).filter((s) => s.role === "front_desk" || s.role === "manager");
@@ -1435,6 +1436,9 @@ export default function Sell() {
           {chargeStatus === "submitting" ? "Charging…" : `Charge ${fmt(finalTotal)}`}
         </button>
 
+        <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={cart.length === 0} onClick={() => setShowBill(true)}>
+          Show Bill (for screenshot)
+        </button>
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <button className="mini-btn" style={{ flex: 1 }} disabled={cart.length === 0} onClick={printCurrentOrder}>
             Reprint Order
@@ -1497,6 +1501,80 @@ export default function Sell() {
           }}
           onCancel={() => setPendingApproval(null)}
         />
+      )}
+      {showBill && (
+        <div
+          onClick={() => setShowBill(false)}
+          style={{ position: "fixed", inset: 0, background: "rgba(40,28,22,0.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto", zIndex: 1000 }}
+        >
+          <div style={{ width: "100%", maxWidth: 360, margin: "auto 0" }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: "#fffaf3", borderRadius: 14, padding: "22px 20px", boxShadow: "0 12px 40px rgba(0,0,0,0.3)", fontFamily: "'Georgia', serif", color: "#2c201a" }}>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: 0.5 }}>Strobrie</div>
+                <div style={{ fontSize: 13, fontStyle: "italic", color: "#8a6f5e", marginTop: -2 }}>by Joanne</div>
+                <div style={{ fontSize: 10.5, color: "#9a8778", marginTop: 6, lineHeight: 1.4 }}>{CAFE.address}</div>
+                <div style={{ fontSize: 10.5, color: "#9a8778" }}>{CAFE.phones}</div>
+              </div>
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "#8a6f5e", marginBottom: 10 }}>
+                <span>{(activeTab ? activeTab.label : orderName) || ORDER_TYPE_LABEL[orderType] || "Bill"}</span>
+                <span>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+              </div>
+
+              {cart.map((c, idx) => {
+                const lineTotal = c.price * c.qty;
+                if (isDeliveryLine(c)) {
+                  return (
+                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, margin: "6px 0" }}>
+                      <span>{c.name}</span>
+                      <span>{fmt(lineTotal)}</span>
+                    </div>
+                  );
+                }
+                const { base, mods } = splitItem(c.name);
+                const parts = mods ? mods.split(", ") : [];
+                return (
+                  <div key={idx} style={{ margin: "8px 0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 600 }}>
+                      <span style={{ paddingRight: 10 }}>{c.qty > 1 ? `${c.qty}× ` : ""}{drinkFullName(base, c.category)}</span>
+                      <span style={{ whiteSpace: "nowrap" }}>{fmt(lineTotal)}</span>
+                    </div>
+                    {parts.map((p, i) => (
+                      <div key={i} style={{ fontSize: 12, color: "#8a6f5e", paddingLeft: 2 }}>{p}</div>
+                    ))}
+                  </div>
+                );
+              })}
+
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "12px 0 8px" }} />
+              {discount > 0 && (
+                <>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e" }}>
+                    <span>Subtotal</span><span>{fmt(subtotal)}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#7a8a5e" }}>
+                    <span>Loyalty discount</span><span>−{fmt(discount)}</span>
+                  </div>
+                </>
+              )}
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, marginTop: 4 }}>
+                <span>Total</span><span>{fmt(finalTotal)}</span>
+              </div>
+
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
+              <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a6f5e", lineHeight: 1.5 }}>
+                <div style={{ fontWeight: 700, color: "#2c201a", marginBottom: 2 }}>Pay by transfer</div>
+                <div>Zenith Bank · Strobrie Limited</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>1015608351</div>
+                <div style={{ marginTop: 8, fontStyle: "italic" }}>Thank you! ☕</div>
+              </div>
+            </div>
+            <div style={{ textAlign: "center", marginTop: 12 }}>
+              <div style={{ fontSize: 12, color: "#fff", opacity: 0.85, marginBottom: 8 }}>Screenshot this to send to the customer</div>
+              <button className="mini-btn" onClick={() => setShowBill(false)} style={{ background: "#fff" }}>Close</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
