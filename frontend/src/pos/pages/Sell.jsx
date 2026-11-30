@@ -13,9 +13,8 @@ const DELIVERY_CATEGORY = "Delivery";
 const isDeliveryLine = (c) => c.category === DELIVERY_CATEGORY;
 // Spell out the inch mark on size labels: 4" -> 4 inches (display only).
 const inchify = (s) => String(s || "").replace(/(\d)\s*"/g, "$1 inches");
-// Money for the customer bill — "NGN 1,234". Avoids the ₦ glyph, which some
-// devices render with a bar through the digits when drawn to a canvas (JPEG).
-const billMoney = (n) => "NGN " + Math.round(n || 0).toLocaleString("en-NG");
+// Money for the customer bill — uses the ₦ symbol.
+const billMoney = (n) => "₦" + Math.round(n || 0).toLocaleString("en-NG");
 // For bills/receipts: list the delivery fee after the items (stable sort).
 const deliveryLast = (lines) => [...lines].sort((a, b) => (isDeliveryLine(a) ? 1 : 0) - (isDeliveryLine(b) ? 1 : 0));
 
@@ -692,6 +691,9 @@ export default function Sell() {
     if (cart.length === 0) return;
     const s = 2, W = 340 * s, padX = 20 * s, cx = W / 2;
     const PINK = "#c23f68", PINK_BG = "#fbe6dd", CARD = "#ffffff";
+    // Amounts are drawn in sans — the ₦ glyph renders cleanly there on all
+    // devices, whereas some serif fallbacks draw a bar across the digits.
+    const SANS = "Arial, Helvetica, sans-serif";
     const render = (logo) => {
       const build = (ctx, draw) => {
         let y = 0;
@@ -699,19 +701,21 @@ export default function Sell() {
           if (draw) { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.fillText(t, x, y); }
           y += lh;
         };
-        const row = (left, right, { font, color = "#2c201a", lh, leftColor }) => {
+        const row = (left, right, { font, color = "#2c201a", lh, leftColor, rightFont }) => {
           if (draw) {
-            ctx.font = font; ctx.textBaseline = "alphabetic";
-            ctx.textAlign = "left"; ctx.fillStyle = leftColor || color; ctx.fillText(left, padX, y);
-            ctx.textAlign = "right"; ctx.fillStyle = color; ctx.fillText(right, W - padX, y);
+            ctx.textBaseline = "alphabetic";
+            ctx.font = font; ctx.textAlign = "left"; ctx.fillStyle = leftColor || color; ctx.fillText(left, padX, y);
+            ctx.font = rightFont || font; ctx.textAlign = "right"; ctx.fillStyle = color; ctx.fillText(right, W - padX, y);
           }
           y += lh;
         };
         // Like row(), but wraps a long left name across lines so it never runs
         // into the right-aligned price (price sits on the first line).
-        const nameRow = (name, price, { font, color = "#2c201a", lh }) => {
-          ctx.font = font;
+        const nameRow = (name, price, { font, color = "#2c201a", lh, priceFont }) => {
+          const pf = priceFont || font;
+          ctx.font = pf;
           const priceW = ctx.measureText(price).width;
+          ctx.font = font;
           const firstMax = W - 2 * padX - priceW - 12 * s;
           const fullMax = W - 2 * padX;
           const words = String(name).split(" ");
@@ -725,9 +729,9 @@ export default function Sell() {
           if (cur) lines.push(cur);
           lines.forEach((ln, i) => {
             if (draw) {
-              ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = "alphabetic";
-              ctx.textAlign = "left"; ctx.fillText(ln, padX, y);
-              if (i === 0) { ctx.textAlign = "right"; ctx.fillText(price, W - padX, y); }
+              ctx.fillStyle = color; ctx.textBaseline = "alphabetic";
+              ctx.font = font; ctx.textAlign = "left"; ctx.fillText(ln, padX, y);
+              if (i === 0) { ctx.font = pf; ctx.textAlign = "right"; ctx.fillText(price, W - padX, y); }
             }
             y += lh;
           });
@@ -765,11 +769,11 @@ export default function Sell() {
         deliveryLast(cart).forEach((c) => {
           const lt = billMoney(c.price * c.qty);
           if (isDeliveryLine(c)) {
-            nameRow(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s });
+            nameRow(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s, priceFont: `${14 * s}px ${SANS}` });
           } else {
             const { base, mods } = splitItem(c.name);
             const nmTxt = (c.qty > 1 ? `${c.qty}× ` : "") + drinkFullName(base, c.category);
-            nameRow(nmTxt, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s });
+            nameRow(nmTxt, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s, priceFont: `700 ${14 * s}px ${SANS}` });
             (mods ? mods.split(", ") : []).forEach((p) => {
               text(inchify(p), { font: `${12 * s}px Georgia, serif`, color: "#8a6f5e", align: "left", x: padX + 2 * s, lh: 15 * s });
             });
@@ -778,17 +782,17 @@ export default function Sell() {
         });
         dash();
         if (discount > 0) {
-          row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
-          row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s });
+          row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
+          row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
         }
         y += 2 * s;
         const tBandTop = y, tBandH = 36 * s;
         roundRect(padX, tBandTop, W - 2 * padX, tBandH, 8 * s, PINK_BG);
         y += 24 * s;
         if (draw) {
-          ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.fillStyle = PINK; ctx.textBaseline = "alphabetic";
-          ctx.textAlign = "left"; ctx.fillText("Total", padX + 12 * s, y);
-          ctx.textAlign = "right"; ctx.fillText(billMoney(finalTotal), W - padX - 12 * s, y);
+          ctx.fillStyle = PINK; ctx.textBaseline = "alphabetic";
+          ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.textAlign = "left"; ctx.fillText("Total", padX + 12 * s, y);
+          ctx.font = `700 ${20 * s}px ${SANS}`; ctx.textAlign = "right"; ctx.fillText(billMoney(finalTotal), W - padX - 12 * s, y);
         }
         y += tBandH - 24 * s + 6 * s;
         dash();
