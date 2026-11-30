@@ -793,7 +793,7 @@ export default function Sell() {
             }
             y += 3 * s;
           });
-          dash(6 * s, 12 * s); // second divider
+          dash(3 * s, 22 * s); // second divider — sits higher, more room before Subtotal
           // Subtotal / Tax / Total due group, in the receipt's order with the
           // emphasised amount due last (VAT already included in the prices).
           row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
@@ -1787,7 +1787,7 @@ export default function Sell() {
                 );
               })}
 
-              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "4px 0 14px" }} />
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e", marginBottom: 7 }}>
                 <span>Subtotal</span><span>{billMoney(subtotal)}</span>
               </div>
