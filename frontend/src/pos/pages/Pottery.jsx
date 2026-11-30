@@ -420,7 +420,7 @@ export default function PotteryAdmin() {
               </div>
             </div>
             <button className="log-btn" style={{ marginTop: 10 }} onClick={addWalkin}>
-              Save walk-in booking
+              Save booking
             </button>
           </div>
         )}
