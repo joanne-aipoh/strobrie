@@ -387,7 +387,6 @@ export default function Sell() {
   const [showBill, setShowBill] = useState(false); // customer-facing bill overlay (for screenshots)
   const billRef = useRef(null); // the bill card element, captured for download
   const [savingBill, setSavingBill] = useState(false);
-  const [billSaved, setBillSaved] = useState(false);
   const [modifierProduct, setModifierProduct] = useState(null); // product being configured
   const [search, setSearch] = useState("");
   const approvers = (staffList || []).filter((s) => s.role === "front_desk" || s.role === "manager");
@@ -889,7 +888,6 @@ export default function Sell() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      setBillSaved(true);
     } catch (e) {
       console.error("bill download failed", e);
       alert("Couldn't save the bill image — please screenshot it instead.\n\n[" + (e && (e.name + ": " + e.message) || String(e)) + "]");
@@ -1670,7 +1668,7 @@ export default function Sell() {
           {chargeStatus === "submitting" ? "Charging…" : `Charge ${fmt(finalTotal)}`}
         </button>
 
-        <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={cart.length === 0} onClick={() => { setBillSaved(false); setShowBill(true); }}>
+        <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={cart.length === 0} onClick={() => setShowBill(true)}>
           Show Bill
         </button>
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
@@ -1817,12 +1815,10 @@ export default function Sell() {
               </div>
             </div>
             <div style={{ textAlign: "center", marginTop: 12 }}>
-              <div style={{ fontSize: 12.5, color: "#fff", opacity: billSaved ? 1 : 0.85, marginBottom: 8, fontWeight: billSaved ? 700 : 400 }}>
-                {billSaved ? "✓ Image saved to your camera roll" : "Save the image or screenshot it to send to the customer"}
-              </div>
+              <div style={{ fontSize: 12, color: "#fff", opacity: 0.85, marginBottom: 8 }}>Save the image or screenshot it to send to the customer</div>
               <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                 <button className="mini-btn" onClick={downloadBill} disabled={savingBill} style={{ background: "#c23f68", color: "#fff" }}>
-                  {savingBill ? "Saving…" : billSaved ? "Save again" : "Download image"}
+                  {savingBill ? "Saving…" : "Download image"}
                 </button>
                 <button className="mini-btn" onClick={() => setShowBill(false)} style={{ background: "#fff" }}>Close</button>
               </div>
