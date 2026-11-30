@@ -763,7 +763,7 @@ export default function Sell() {
             ctx.fill();
           };
           const dash = () => {
-            y += 8 * s;
+            y += 2 * s;
             if (draw) { ctx.strokeStyle = "#d8c3ac"; ctx.lineWidth = 1.5 * s; ctx.setLineDash([4 * s, 4 * s]); ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke(); ctx.setLineDash([]); }
             y += 10 * s;
           };
@@ -1741,7 +1741,7 @@ export default function Sell() {
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#5a463a", lineHeight: 1.4 }}>{CAFE.address}</div>
                 <div style={{ fontSize: 10.5, color: "#9a8778" }}>{CAFE.phones}</div>
               </div>
-              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "4px 0 10px" }} />
               <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a6f5e", marginBottom: 10 }}>
                 {billName && <div style={{ marginBottom: 2 }}>{billName}</div>}
                 <div>
@@ -1776,7 +1776,7 @@ export default function Sell() {
                 );
               })}
 
-              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "12px 0 8px" }} />
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "2px 0 8px" }} />
               {discount > 0 && (
                 <>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e" }}>
@@ -1791,7 +1791,7 @@ export default function Sell() {
                 <span>Total</span><span>{billMoney(finalTotal)}</span>
               </div>
 
-              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "4px 0 10px" }} />
               <div style={{ textAlign: "center", fontSize: 12, color: "#5a463a", lineHeight: 1.55 }}>
                 <div style={{ marginBottom: 8 }}>Kindly pay into the following account and please send evidence of payment.</div>
                 <div style={{ fontSize: 17, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>{PAY_ACCOUNT}</div>
