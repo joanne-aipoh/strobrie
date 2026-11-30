@@ -1632,11 +1632,10 @@ export default function Sell() {
 
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
               <div style={{ textAlign: "center", fontSize: 12, color: "#5a463a", lineHeight: 1.55 }}>
-                <div style={{ marginBottom: 4 }}>Kindly pay into the following account</div>
+                <div style={{ marginBottom: 8 }}>Kindly pay into the following account and please send evidence of payment.</div>
                 <div style={{ fontSize: 17, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>{PAY_ACCOUNT}</div>
                 <div style={{ fontWeight: 700, color: "#2c201a" }}>Strobrie Limited</div>
-                <div style={{ marginBottom: 8 }}>Moniepoint</div>
-                <div style={{ fontSize: 11.5, color: "#8a6f5e" }}>Please send evidence of payment.</div>
+                <div>Moniepoint</div>
                 <div style={{ marginTop: 12, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "8px 10px", fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>
                   Please note that payment validates orders
                 </div>
