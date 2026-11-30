@@ -771,7 +771,6 @@ export default function Sell() {
           // Date/time sits directly under the phone numbers, same size/font/colour.
           const now = new Date();
           const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + " · " + now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
-          y += 2 * s;
           if (billName) text(billName, { font: `${11 * s}px Georgia, serif`, color: "#9a8778", lh: 14 * s });
           text(dateStr, { font: `${11 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
           // First divider: hug the date above, more space to the products below.
@@ -1738,7 +1737,7 @@ export default function Sell() {
                 <img src="/strobrie-logo.png" alt="Strobrie by Joanne" width={105} height={92} style={{ width: 105, height: 92, objectFit: "contain", marginBottom: 4 }} />
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#5a463a", lineHeight: 1.4 }}>{CAFE.address}</div>
                 <div style={{ fontSize: 11, color: "#9a8778" }}>{CAFE.phones}</div>
-                <div style={{ fontSize: 11, color: "#9a8778", marginTop: 6 }}>
+                <div style={{ fontSize: 11, color: "#9a8778", marginTop: 1 }}>
                   {billName && <div style={{ marginBottom: 2 }}>{billName}</div>}
                   <div>
                     {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
