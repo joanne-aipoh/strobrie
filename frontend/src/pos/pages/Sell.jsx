@@ -680,7 +680,7 @@ export default function Sell() {
   function downloadBillJpeg() {
     if (cart.length === 0) return;
     const s = 2, W = 340 * s, padX = 20 * s, cx = W / 2;
-    const PINK = "#c23f68", PINK_BG = "#fbe6dd", CARD = "#fffaf3";
+    const PINK = "#c23f68", PINK_BG = "#fbe6dd", CARD = "#ffffff";
     const render = (logo) => {
       const build = (ctx, draw) => {
         let y = 0;
@@ -1631,7 +1631,7 @@ export default function Sell() {
           style={{ position: "fixed", inset: 0, background: "rgba(40,28,22,0.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto", zIndex: 1000 }}
         >
           <div style={{ width: "100%", maxWidth: 360, margin: "auto 0" }}>
-            <div onClick={(e) => e.stopPropagation()} style={{ background: "#fffaf3", borderRadius: 14, padding: "22px 20px", boxShadow: "0 12px 40px rgba(0,0,0,0.3)", fontFamily: "'Georgia', serif", color: "#2c201a" }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ background: "#ffffff", borderRadius: 14, padding: "22px 20px", boxShadow: "0 12px 40px rgba(0,0,0,0.3)", fontFamily: "'Georgia', serif", color: "#2c201a" }}>
               <div style={{ textAlign: "center" }}>
                 <img src="/strobrie-logo.png" alt="Strobrie by Joanne" style={{ height: 92, objectFit: "contain", marginBottom: 4 }} />
                 <div style={{ fontSize: 10.5, color: "#9a8778", lineHeight: 1.4 }}>{CAFE.address}</div>
