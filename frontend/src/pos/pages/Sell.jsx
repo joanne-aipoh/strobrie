@@ -11,6 +11,8 @@ import { areaOptionsFor, deliveryFeeFor } from "../../shop/deliveryAreas.js";
 
 const DELIVERY_CATEGORY = "Delivery";
 const isDeliveryLine = (c) => c.category === DELIVERY_CATEGORY;
+// For bills/receipts: list the delivery fee after the items (stable sort).
+const deliveryLast = (lines) => [...lines].sort((a, b) => (isDeliveryLine(a) ? 1 : 0) - (isDeliveryLine(b) ? 1 : 0));
 
 const CATEGORY_ORDER = ["Hot Coffee", "Iced Coffee", "Special Brews", "Tea", "Juices", "Smoothies", "Milkshakes", "Lemonades", "Breakfast", "Lunch", "Brunch", "Bakery", "Cakes", "Cheesecakes", "Mocktails", "Cocktails", "Schweppes", "Beer", "Extras"];
 
@@ -656,7 +658,7 @@ export default function Sell() {
   function printCurrentBill() {
     if (cart.length === 0) return;
     printReceipt({
-      items: cart,
+      items: deliveryLast(cart),
       subtotal,
       discount,
       total: finalTotal,
@@ -707,7 +709,7 @@ export default function Sell() {
       const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
       row(nm, dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
       y += 4 * s;
-      cart.forEach((c) => {
+      deliveryLast(cart).forEach((c) => {
         const lt = fmt(c.price * c.qty);
         if (isDeliveryLine(c)) {
           row(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s });
@@ -732,8 +734,7 @@ export default function Sell() {
       text(PAY_ACCOUNT, { font: `700 ${17 * s}px Georgia, serif`, lh: 20 * s });
       text("Strobrie Limited", { font: `700 ${12 * s}px Georgia, serif`, lh: 15 * s });
       text("Moniepoint", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
-      text("Please send evidence of payment", { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 14 * s });
-      text("and the name on the account.", { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+      text("Please send evidence of payment.", { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
       text("PLEASE NOTE THAT PAYMENT", { font: `700 ${11.5 * s}px Georgia, serif`, color: "#9a3b2a", lh: 14 * s });
       text("VALIDATES ORDERS", { font: `700 ${11.5 * s}px Georgia, serif`, color: "#9a3b2a", lh: 14 * s });
       y += 26 * s;
@@ -1038,7 +1039,7 @@ export default function Sell() {
       }
 
       const receipt = {
-        items: cart,
+        items: deliveryLast(cart),
         subtotal: sale.subtotal,
         discount: sale.discount,
         total: sale.total,
@@ -1604,7 +1605,7 @@ export default function Sell() {
                 <span>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
               </div>
 
-              {cart.map((c, idx) => {
+              {deliveryLast(cart).map((c, idx) => {
                 const lineTotal = c.price * c.qty;
                 if (isDeliveryLine(c)) {
                   return (
@@ -1650,7 +1651,7 @@ export default function Sell() {
                 <div style={{ fontSize: 17, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>{PAY_ACCOUNT}</div>
                 <div style={{ fontWeight: 700, color: "#2c201a" }}>Strobrie Limited</div>
                 <div style={{ marginBottom: 8 }}>Moniepoint</div>
-                <div style={{ fontSize: 11.5, color: "#8a6f5e" }}>Please send evidence of payment and the name on the account.</div>
+                <div style={{ fontSize: 11.5, color: "#8a6f5e" }}>Please send evidence of payment.</div>
                 <div style={{ marginTop: 10, fontSize: 11.5, fontWeight: 700, color: "#9a3b2a", textTransform: "uppercase", letterSpacing: 0.5 }}>
                   Please note that payment validates orders
                 </div>
