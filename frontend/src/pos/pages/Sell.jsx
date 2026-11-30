@@ -750,10 +750,10 @@ export default function Sell() {
           // Hence the bottom gap is larger than the top in raw numbers — it
           // looks balanced because ~half of it is taken up by the next line's
           // ascent above its baseline.
-          const dash = () => {
-            y += 6 * s;
+          const dash = (topGap = 6 * s, botGap = 20 * s) => {
+            y += topGap;
             if (draw) { ctx.strokeStyle = "#d8c3ac"; ctx.lineWidth = 1.5 * s; ctx.setLineDash([4 * s, 4 * s]); ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke(); ctx.setLineDash([]); }
-            y += 20 * s;
+            y += botGap;
           };
           if (draw) { ctx.fillStyle = CARD; ctx.fillRect(0, 0, W, ctx.canvas.height); }
           y = 26 * s;
@@ -772,9 +772,10 @@ export default function Sell() {
           const now = new Date();
           const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + " · " + now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
           y += 2 * s;
-          if (billName) text(billName, { font: `${11 * s}px Georgia, serif`, color: "#8a6f5e", lh: 15 * s });
-          text(dateStr, { font: `${11 * s}px Georgia, serif`, color: "#8a6f5e", lh: 15 * s });
-          dash();
+          if (billName) text(billName, { font: `${11 * s}px Georgia, serif`, color: "#8a6f5e", lh: 14 * s });
+          text(dateStr, { font: `${11 * s}px Georgia, serif`, color: "#8a6f5e", lh: 12 * s });
+          // First divider: hug the date above, more space to the products below.
+          dash(1 * s, 26 * s);
           deliveryLast(cart).forEach((c) => {
             const lt = billMoney(c.price * c.qty);
             if (isDeliveryLine(c)) {
@@ -1747,7 +1748,7 @@ export default function Sell() {
                   </div>
                 </div>
               </div>
-              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "3px 0 13px" }} />
 
               {deliveryLast(cart).map((c, idx) => {
                 const lineTotal = c.price * c.qty;
