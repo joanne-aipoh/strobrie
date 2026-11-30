@@ -768,12 +768,13 @@ export default function Sell() {
           }
           text(CAFE.address, { font: `700 ${11 * s}px Georgia, serif`, color: "#5a463a", lh: 13 * s });
           text(CAFE.phones, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
-          dash();
+          // Date/time sits directly under the phone numbers, in the header.
           const now = new Date();
           const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + " · " + now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
+          y += 2 * s;
           if (billName) text(billName, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 15 * s });
           text(dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
-          y += 4 * s;
+          dash();
           deliveryLast(cart).forEach((c) => {
             const lt = billMoney(c.price * c.qty);
             if (isDeliveryLine(c)) {
@@ -1737,16 +1738,16 @@ export default function Sell() {
                 <img src="/strobrie-logo.png" alt="Strobrie by Joanne" width={105} height={92} style={{ width: 105, height: 92, objectFit: "contain", marginBottom: 4 }} />
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#5a463a", lineHeight: 1.4 }}>{CAFE.address}</div>
                 <div style={{ fontSize: 10.5, color: "#9a8778" }}>{CAFE.phones}</div>
-              </div>
-              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
-              <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a6f5e", marginBottom: 10 }}>
-                {billName && <div style={{ marginBottom: 2 }}>{billName}</div>}
-                <div>
-                  {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                  {" · "}
-                  {new Date().toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true })}
+                <div style={{ fontSize: 11.5, color: "#8a6f5e", marginTop: 6 }}>
+                  {billName && <div style={{ marginBottom: 2 }}>{billName}</div>}
+                  <div>
+                    {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                    {" · "}
+                    {new Date().toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true })}
+                  </div>
                 </div>
               </div>
+              <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
 
               {deliveryLast(cart).map((c, idx) => {
                 const lineTotal = c.price * c.qty;
