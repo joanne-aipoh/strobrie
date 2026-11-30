@@ -762,10 +762,15 @@ export default function Sell() {
             if (ctx.roundRect) ctx.roundRect(x, yt, w, h, r); else ctx.rect(x, yt, w, h);
             ctx.fill();
           };
+          // Text is drawn from its baseline, so the next line's letters start
+          // just under the divider unless we add the font's ascent below it.
+          // Hence the bottom gap is larger than the top in raw numbers — it
+          // looks balanced because ~half of it is taken up by the next line's
+          // ascent above its baseline.
           const dash = () => {
-            y += 9 * s;
+            y += 6 * s;
             if (draw) { ctx.strokeStyle = "#d8c3ac"; ctx.lineWidth = 1.5 * s; ctx.setLineDash([4 * s, 4 * s]); ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke(); ctx.setLineDash([]); }
-            y += 9 * s;
+            y += 20 * s;
           };
           if (draw) { ctx.fillStyle = CARD; ctx.fillRect(0, 0, W, ctx.canvas.height); }
           y = 26 * s;
