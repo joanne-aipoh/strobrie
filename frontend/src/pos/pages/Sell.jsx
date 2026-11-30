@@ -8,7 +8,7 @@ import ModifierPicker from "./ModifierPicker.jsx";
 import { RECEIPT_LOGO } from "../receiptLogo.js";
 import { directPrintOn, sendRaw, encodeReceipt, encodeKitchen, prepareLogo } from "../escpos.js";
 import { areaOptionsFor, deliveryFeeFor } from "../../shop/deliveryAreas.js";
-import { toPng } from "html-to-image";
+import { toBlob } from "html-to-image";
 
 const DELIVERY_CATEGORY = "Delivery";
 const isDeliveryLine = (c) => c.category === DELIVERY_CATEGORY;
@@ -714,14 +714,20 @@ export default function Sell() {
       const opts = { pixelRatio: 2, cacheBust: true, backgroundColor: "#ffffff" };
       // First pass primes html-to-image's style/image inlining; the second
       // pass is the clean one (first renders can come out blank on some tablets).
-      await toPng(node, opts);
-      const dataUrl = await toPng(node, opts);
+      await toBlob(node, opts);
+      const blob = await toBlob(node, opts);
+      if (!blob) throw new Error("no image produced");
+      // Download via a Blob URL, not a data: URL — Android Chrome reports
+      // "Download failed" on large data: URLs (the bill is ~200 KB of base64),
+      // but handles blob: downloads fine.
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = dataUrl;
+      a.href = url;
       a.download = `strobrie-bill-${Date.now()}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (e) {
       console.error("bill download failed", e);
       alert("Couldn't save the bill image — please screenshot it instead.");
