@@ -322,7 +322,7 @@ export default function SpaceBookings() {
                     const t = STATUS_TINT[r.status] || STATUS_TINT.pending;
                     return (
                       <div key={r.id} style={{ background: t.bg, color: t.color, borderRadius: 4, padding: "1px 4px", fontSize: 10.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {r.client_name || r.space || r.event_type || "Booking"}
+                        {r.event_type || r.client_name || r.space || "Booking"}
                       </div>
                     );
                   })}
