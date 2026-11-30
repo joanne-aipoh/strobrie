@@ -777,7 +777,7 @@ export default function Sell() {
           deliveryLast(cart).forEach((c) => {
             const lt = billMoney(c.price * c.qty);
             if (isDeliveryLine(c)) {
-              nameRow(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s, priceFont: `${14 * s}px ${SANS}` });
+              nameRow(c.name, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 18 * s, priceFont: `700 ${14 * s}px ${SANS}` });
             } else {
               const { base, mods } = splitItem(c.name);
               const nmTxt = (c.qty > 1 ? `${c.qty}× ` : "") + drinkFullName(base, c.category);
@@ -1745,7 +1745,7 @@ export default function Sell() {
                 const lineTotal = c.price * c.qty;
                 if (isDeliveryLine(c)) {
                   return (
-                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, margin: "6px 0" }}>
+                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: 600, margin: "6px 0" }}>
                       <span style={{ minWidth: 0 }}>{c.name}</span>
                       <span style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{billMoney(lineTotal)}</span>
                     </div>
