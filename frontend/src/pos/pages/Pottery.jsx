@@ -6,6 +6,51 @@ function fmt(n) {
   return "₦" + Math.round(n).toLocaleString();
 }
 
+// Best-effort read a request's free-text preference into structured fields
+// (date / time / group size / glaze) so "Book this" can prefill the form.
+// Anything it can't parse is left blank for staff to fill.
+const PARSE_MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+function parseRequest(r, now = new Date()) {
+  const pref = String(r.preferred || "").toLowerCase();
+  const msg = String(r.message || "").toLowerCase();
+  const all = pref + " · " + msg;
+  const mRe = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+  let date = "";
+  const m =
+    pref.match(new RegExp("\\b(\\d{1,2})\\s*(?:st|nd|rd|th)?\\s+" + mRe)) ||
+    pref.match(new RegExp("\\b" + mRe + "\\s+(\\d{1,2})\\b"));
+  if (m) {
+    let day, mon;
+    if (/^\d/.test(m[1])) { day = +m[1]; mon = PARSE_MONTHS[m[2].slice(0, 3)]; }
+    else { mon = PARSE_MONTHS[m[1].slice(0, 3)]; day = +m[2]; }
+    if (day >= 1 && day <= 31 && mon != null) {
+      let year = now.getFullYear();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (new Date(year, mon, day) < today) year += 1; // already past this year → next year
+      date = `${year}-${String(mon + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+  }
+  let time = "";
+  if (/afternoon|evening/.test(pref)) time = "14:00";
+  else if (/noon|midday/.test(pref)) time = "12:00";
+  else if (/morning/.test(pref)) time = "10:00";
+  const tm = pref.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
+  if (tm) {
+    let h = +tm[1];
+    if (tm[3] === "pm" && h < 12) h += 12;
+    if (tm[3] === "am" && h === 12) h = 0;
+    const hh = `${String(h).padStart(2, "0")}:00`;
+    if (hh === "10:00" || hh === "12:00" || hh === "14:00") time = hh;
+  }
+  let seats = null;
+  const pm =
+    all.match(/(?:group size of|group of|party of|size of)\s*(\d{1,2})/) ||
+    all.match(/\b(\d{1,2})\s*(?:people|pax|persons?|guests?|ppl)\b/);
+  if (pm) seats = +pm[1];
+  const glaze = /glaz/.test(all) && !/\b(no|without|non|not)[\s-]*glaz/.test(all);
+  return { date, time, seats, glaze };
+}
+
 function slotStatus(s) {
   if (s.blocked) return { text: "Disabled", bg: "#f7dede", color: "#9c2626" };
   if (s.private_booked) return { text: "Private booked", bg: "#e7defb", color: "#5a37a8" };
@@ -35,7 +80,7 @@ export default function PotteryAdmin() {
   const [rescheduling, setRescheduling] = useState(null); // booking id being moved
   const [rsForm, setRsForm] = useState({ date: "", time: "" });
   const [showWalkin, setShowWalkin] = useState(false);
-  const [walkin, setWalkin] = useState({ date: "", time: "", session_type: "public", seats: 1, name: "", phone: "", amount: "", fromRequestId: null });
+  const [walkin, setWalkin] = useState({ date: "", time: "", session_type: "public", seats: 1, name: "", phone: "", amount: "", fromRequestId: null, requestNote: "" });
   const walkinRef = useRef(null);
 
   function load() {
@@ -116,6 +161,7 @@ export default function PotteryAdmin() {
       phone: "",
       amount: String(PRICE_PUBLIC),
       fromRequestId: null,
+      requestNote: "",
     });
     setShowWalkin(true);
   }
@@ -125,16 +171,20 @@ export default function PotteryAdmin() {
   // still pick the date, time and confirm the amount.
   function bookFromRequest(r) {
     setError("");
+    const p = parseRequest(r);
+    const seats = p.seats && p.seats >= 1 ? p.seats : 1;
+    const time = timeOpts.find((t) => t.time === p.time) ? p.time : timeOpts[0]?.time || "10:00";
     setWalkin({
-      date: "",
-      time: timeOpts[0]?.time || "10:00",
-      session_type: "private",
-      seats: 1,
-      glaze: false,
+      date: p.date || "",
+      time,
+      session_type: "private", // private request → takes the whole slot
+      seats,
+      glaze: p.glaze,
       name: r.customer_name || "",
       phone: r.customer_phone || "",
-      amount: String(suggestAmount("private", 1, false)),
+      amount: String(suggestAmount("private", seats, p.glaze)),
       fromRequestId: r.id,
+      requestNote: [r.preferred && `Wants: ${r.preferred}`, p.seats ? `Group of ${p.seats}` : "", r.message ? `“${r.message}”` : ""].filter(Boolean).join("  ·  "),
     });
     setShowWalkin(true);
     setTimeout(() => walkinRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
@@ -287,9 +337,14 @@ export default function PotteryAdmin() {
           <div ref={walkinRef} style={{ background: "var(--cream-2)", borderRadius: 8, padding: 12, margin: "10px 0" }}>
             <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 8 }}>
               {walkin.fromRequestId
-                ? `Booking ${walkin.name || "this request"} — pick the date, time and confirm the amount.`
+                ? `Booking ${walkin.name || "this request"} — check the date, time and amount below.`
                 : "Record a session booked & paid in person at the café."}
             </div>
+            {walkin.fromRequestId && walkin.requestNote && (
+              <div style={{ fontSize: 12.5, color: "var(--rust-dark)", background: "#fff", border: "1px solid var(--line)", borderRadius: 6, padding: "7px 9px", marginBottom: 10 }}>
+                📋 {walkin.requestNote}
+              </div>
+            )}
             <div className="form-grid">
               <div className="form-field">
                 <label>Date</label>
