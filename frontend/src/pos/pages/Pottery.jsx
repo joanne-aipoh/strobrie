@@ -468,6 +468,18 @@ export default function PotteryAdmin() {
                   <strong>{r.customer_name}</strong> · {r.customer_phone} · {r.customer_email}
                   <div style={{ fontSize: 13, color: "var(--rust-dark)", marginTop: 2 }}>Wants: {r.preferred}</div>
                   {r.message && <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 2 }}>“{r.message}”</div>}
+                  {r.created_at && (
+                    <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 3 }}>
+                      Received{" "}
+                      {new Date(r.created_at).toLocaleString("en-GB", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  )}
                 </div>
                 <span style={{ display: "flex", gap: 10, alignItems: "center", whiteSpace: "nowrap" }}>
                   {r.status === "new" ? (
