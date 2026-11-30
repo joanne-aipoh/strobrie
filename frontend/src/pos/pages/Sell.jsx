@@ -13,6 +13,9 @@ const DELIVERY_CATEGORY = "Delivery";
 const isDeliveryLine = (c) => c.category === DELIVERY_CATEGORY;
 // Spell out the inch mark on size labels: 4" -> 4 inches (display only).
 const inchify = (s) => String(s || "").replace(/(\d)\s*"/g, "$1 inches");
+// Money for the customer bill — "NGN 1,234". Avoids the ₦ glyph, which some
+// devices render with a bar through the digits when drawn to a canvas (JPEG).
+const billMoney = (n) => "NGN " + Math.round(n || 0).toLocaleString("en-NG");
 // For bills/receipts: list the delivery fee after the items (stable sort).
 const deliveryLast = (lines) => [...lines].sort((a, b) => (isDeliveryLine(a) ? 1 : 0) - (isDeliveryLine(b) ? 1 : 0));
 
@@ -735,7 +738,7 @@ export default function Sell() {
         text(dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
         y += 4 * s;
         deliveryLast(cart).forEach((c) => {
-          const lt = fmt(c.price * c.qty);
+          const lt = billMoney(c.price * c.qty);
           if (isDeliveryLine(c)) {
             row(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s });
           } else {
@@ -750,8 +753,8 @@ export default function Sell() {
         });
         dash();
         if (discount > 0) {
-          row("Subtotal", fmt(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
-          row("Loyalty discount", "−" + fmt(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s });
+          row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+          row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s });
         }
         y += 2 * s;
         const tBandTop = y, tBandH = 36 * s;
@@ -760,7 +763,7 @@ export default function Sell() {
         if (draw) {
           ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.fillStyle = PINK; ctx.textBaseline = "alphabetic";
           ctx.textAlign = "left"; ctx.fillText("Total", padX + 12 * s, y);
-          ctx.textAlign = "right"; ctx.fillText(fmt(finalTotal), W - padX - 12 * s, y);
+          ctx.textAlign = "right"; ctx.fillText(billMoney(finalTotal), W - padX - 12 * s, y);
         }
         y += tBandH - 24 * s + 6 * s;
         dash();
@@ -1662,7 +1665,7 @@ export default function Sell() {
                   return (
                     <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, margin: "6px 0" }}>
                       <span>{c.name}</span>
-                      <span>{fmt(lineTotal)}</span>
+                      <span>{billMoney(lineTotal)}</span>
                     </div>
                   );
                 }
@@ -1672,7 +1675,7 @@ export default function Sell() {
                   <div key={idx} style={{ margin: "8px 0" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 600 }}>
                       <span style={{ paddingRight: 10 }}>{c.qty > 1 ? `${c.qty}× ` : ""}{drinkFullName(base, c.category)}</span>
-                      <span style={{ whiteSpace: "nowrap" }}>{fmt(lineTotal)}</span>
+                      <span style={{ whiteSpace: "nowrap" }}>{billMoney(lineTotal)}</span>
                     </div>
                     {parts.map((p, i) => (
                       <div key={i} style={{ fontSize: 12, color: "#8a6f5e", paddingLeft: 2 }}>{inchify(p)}</div>
@@ -1685,15 +1688,15 @@ export default function Sell() {
               {discount > 0 && (
                 <>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e" }}>
-                    <span>Subtotal</span><span>{fmt(subtotal)}</span>
+                    <span>Subtotal</span><span>{billMoney(subtotal)}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#7a8a5e" }}>
-                    <span>Loyalty discount</span><span>−{fmt(discount)}</span>
+                    <span>Loyalty discount</span><span>−{billMoney(discount)}</span>
                   </div>
                 </>
               )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, marginTop: 4, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "7px 12px" }}>
-                <span>Total</span><span>{fmt(finalTotal)}</span>
+                <span>Total</span><span>{billMoney(finalTotal)}</span>
               </div>
 
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
