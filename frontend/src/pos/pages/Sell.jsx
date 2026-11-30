@@ -803,11 +803,8 @@ export default function Sell() {
             ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.textAlign = "left"; ctx.fillText("Total", padX + 12 * s, y);
             ctx.font = `700 ${20 * s}px ${SANS}`; ctx.textAlign = "right"; ctx.fillText(billMoney(finalTotal), W - padX - 12 * s, y);
           }
-          y += tBandH - 24 * s + 13 * s;
-          // VAT is already included in the prices (same calc as the receipt).
-          const billTax = Math.round((finalTotal * VAT_RATE) / (100 + VAT_RATE));
-          text(`Tax inc. ${VAT_RATE}% VAT · ${billMoney(billTax)}`, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 8 * s });
-          dash(10 * s, 20 * s); // third divider
+          y += tBandH - 24 * s + 8 * s;
+          dash(); // third divider — 14*s below the band, matching the gap above
           // Force the break before "and" so the two lines are balanced.
           text("Kindly pay into the following account", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
           text("and please send evidence of payment.", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
@@ -1790,9 +1787,6 @@ export default function Sell() {
               )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "7px 12px" }}>
                 <span>Total</span><span>{billMoney(finalTotal)}</span>
-              </div>
-              <div style={{ textAlign: "center", fontSize: 10.5, color: "#9a8778", marginTop: 6 }}>
-                Tax inc. {VAT_RATE}% VAT · {billMoney(Math.round((finalTotal * VAT_RATE) / (100 + VAT_RATE)))}
               </div>
 
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
