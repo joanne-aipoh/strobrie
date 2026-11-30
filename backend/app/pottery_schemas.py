@@ -141,6 +141,7 @@ class WalkinBookingCreate(BaseModel):
     seats: int = Field(default=1, ge=1, le=12)
     customer_name: str = Field(min_length=1, max_length=120)
     customer_phone: str = Field(default="", max_length=30)
+    customer_email: str = Field(default="", max_length=200)
     amount: int = Field(ge=0)
     glaze: bool = False
 

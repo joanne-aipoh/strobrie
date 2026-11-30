@@ -80,7 +80,7 @@ export default function PotteryAdmin() {
   const [rescheduling, setRescheduling] = useState(null); // booking id being moved
   const [rsForm, setRsForm] = useState({ date: "", time: "" });
   const [showWalkin, setShowWalkin] = useState(false);
-  const [walkin, setWalkin] = useState({ date: "", time: "", session_type: "public", seats: 1, name: "", phone: "", amount: "", fromRequestId: null, requestNote: "" });
+  const [walkin, setWalkin] = useState({ date: "", time: "", session_type: "public", seats: 1, name: "", phone: "", email: "", amount: "", fromRequestId: null, requestNote: "" });
   const walkinRef = useRef(null);
 
   function load() {
@@ -161,6 +161,7 @@ export default function PotteryAdmin() {
       glaze: false,
       name: "",
       phone: "",
+      email: "",
       amount: String(PRICE_PUBLIC),
       fromRequestId: null,
       requestNote: "",
@@ -184,6 +185,7 @@ export default function PotteryAdmin() {
       glaze: p.glaze,
       name: r.customer_name || "",
       phone: r.customer_phone || "",
+      email: r.customer_email || "",
       amount: String(suggestAmount("private", seats, p.glaze)),
       fromRequestId: r.id,
       requestNote: [r.preferred && `Wants: ${r.preferred}`, p.seats ? `Group of ${p.seats}` : "", r.message ? `“${r.message}”` : ""].filter(Boolean).join("  ·  "),
@@ -206,6 +208,7 @@ export default function PotteryAdmin() {
         seats: Number(w.seats) || 1,
         customer_name: w.name.trim(),
         customer_phone: w.phone.trim(),
+        customer_email: w.email.trim(),
         amount: Number(w.amount) || 0,
         glaze: !!w.glaze,
       });
@@ -406,6 +409,10 @@ export default function PotteryAdmin() {
               <div className="form-field">
                 <label>Phone (optional)</label>
                 <input type="text" value={walkin.phone} onChange={(e) => setWalkin((w) => ({ ...w, phone: e.target.value }))} placeholder="e.g. 0803..." />
+              </div>
+              <div className="form-field">
+                <label>Email (optional)</label>
+                <input type="email" value={walkin.email} onChange={(e) => setWalkin((w) => ({ ...w, email: e.target.value }))} placeholder="name@email.com" />
               </div>
               <div className="form-field">
                 <label>Amount paid (₦)</label>
