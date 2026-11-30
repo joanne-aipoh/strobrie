@@ -452,7 +452,7 @@ export default function Sell() {
     orderType === "dine_in"
       ? (tableChoice === CUSTOM ? customTable : tableChoice).trim()
       : orderType === "delivery"
-        ? (customTable.trim() || (deliveryArea ? `Delivery – ${deliveryArea}` : ""))
+        ? (customTable.trim() || (deliveryMethod === "pickup" ? "Pick up" : deliveryArea ? `Delivery – ${deliveryArea}` : ""))
         : customTable.trim();
   // Tables with an open ticket are occupied — hide them from the dropdown so a
   // new order can't be started on a table that's already in use. "Outside" is an
@@ -467,7 +467,7 @@ export default function Sell() {
     orderType === "dine_in"
       ? tableChoice !== "" && (tableChoice !== CUSTOM || customTable.trim() !== "")
       : orderType === "delivery"
-        ? deliveryArea !== "" // area (hence fee) chosen; address is optional
+        ? deliveryMethod === "pickup" || deliveryArea !== "" // pickup needs no area; otherwise area (hence fee) chosen
         : customTable.trim() !== "";
   const loyaltyAnswered = !!attachedCustomer || loyaltySkipped;
   const showLoyaltyStep = !!activeTab || (typeAnswered && nameAnswered);
@@ -1328,37 +1328,43 @@ export default function Sell() {
           {!activeTab && orderType === "delivery" && (
             <div>
               <div className="pay-row" style={{ marginBottom: 6 }}>
-                {["bike", "car"].map((m) => (
+                {[["bike", "Bike"], ["car", "Car"], ["pickup", "Pick up"]].map(([m, lbl]) => (
                   <button
                     key={m}
                     className={`pay-btn ${deliveryMethod === m ? "selected" : ""}`}
                     onClick={() => chooseDeliveryMethod(m)}
                   >
-                    {m === "bike" ? "Bike" : "Car"}
+                    {lbl}
                   </button>
                 ))}
               </div>
-              <select className="order-input" value={deliveryArea} onChange={(e) => chooseDeliveryArea(e.target.value)}>
-                <option value="">Delivery area…</option>
-                {areaOptionsFor(deliveryMethod).map(({ name, fee }) => (
-                  <option key={name} value={name}>
-                    {name} — {fmt(fee)}
-                  </option>
-                ))}
-              </select>
+              {deliveryMethod !== "pickup" && (
+                <select className="order-input" value={deliveryArea} onChange={(e) => chooseDeliveryArea(e.target.value)}>
+                  <option value="">Delivery area…</option>
+                  {areaOptionsFor(deliveryMethod).map(({ name, fee }) => (
+                    <option key={name} value={name}>
+                      {name} — {fmt(fee)}
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 className="order-input"
                 type="text"
                 value={customTable}
                 onChange={(e) => setCustomTable(e.target.value)}
-                placeholder="Name / Address (optional)"
+                placeholder={deliveryMethod === "pickup" ? "Name (optional)" : "Name / Address (optional)"}
                 style={{ marginTop: 6 }}
               />
-              {deliveryArea && (
+              {deliveryMethod === "pickup" ? (
+                <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 4 }}>
+                  Pick up at the café — <strong>no delivery fee</strong>.
+                </div>
+              ) : deliveryArea ? (
                 <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 4 }}>
                   {deliveryMethod === "bike" ? "Bike" : "Car"} delivery to {deliveryArea}: <strong>{fmt(deliveryFeeFor(deliveryMethod, deliveryArea))}</strong>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
         </div>
