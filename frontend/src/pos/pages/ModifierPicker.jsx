@@ -68,8 +68,10 @@ export default function ModifierPicker({ product, onAdd, onCancel }) {
           if (addonSel.has(`${gi}:${oi}`)) {
             p += optAmount(opt, b);
             // Prefix extras with "+" so they read as add-ons, distinct from the
-            // included choices (flavour, size, etc.) on receipts and the till.
-            parts.push(`+ ${inchify(opt.label)}`);
+            // included choices (flavour, size, etc.) on receipts and the till —
+            // and name the group (e.g. "+ Extra layer: Strawberry") so bills say
+            // what the add-on is.
+            parts.push(`+ ${g.name ? `${g.name}: ` : ""}${inchify(opt.label)}`);
           }
         });
       }
