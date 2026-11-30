@@ -57,6 +57,8 @@ const CAFE = {
   website: "www.strobrie.com",
   phones: "0809 070 1995 / 0802 912 5229",
 };
+// Shown on the customer bill overlay as the pay-to account (Moniepoint).
+const PAY_ACCOUNT = "5786441215";
 const VAT_RATE = 7.5; // Nigerian VAT, already included in menu prices.
 const ORDER_TYPE_LABEL = { dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" };
 // The café's seats/tables, picked from a dropdown to name an order or tab.
@@ -668,6 +670,87 @@ export default function Sell() {
       note: orderNote,
       bill: true,
     });
+  }
+
+  // Render the customer bill to a JPEG the staff can save and send (no deps —
+  // drawn straight onto a canvas, two-pass so the height fits the content).
+  function downloadBillJpeg() {
+    if (cart.length === 0) return;
+    const s = 2, W = 340 * s, padX = 20 * s, cx = W / 2;
+    const build = (ctx, draw) => {
+      let y = 0;
+      const text = (t, { font, color = "#2c201a", align = "center", x = cx, lh }) => {
+        if (draw) { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.fillText(t, x, y); }
+        y += lh;
+      };
+      const row = (left, right, { font, color = "#2c201a", lh, leftColor }) => {
+        if (draw) {
+          ctx.font = font; ctx.textBaseline = "alphabetic";
+          ctx.textAlign = "left"; ctx.fillStyle = leftColor || color; ctx.fillText(left, padX, y);
+          ctx.textAlign = "right"; ctx.fillStyle = color; ctx.fillText(right, W - padX, y);
+        }
+        y += lh;
+      };
+      const dash = () => {
+        y += 8 * s;
+        if (draw) { ctx.strokeStyle = "#d8c3ac"; ctx.lineWidth = 1.5 * s; ctx.setLineDash([4 * s, 4 * s]); ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke(); ctx.setLineDash([]); }
+        y += 10 * s;
+      };
+      if (draw) { ctx.fillStyle = "#fffaf3"; ctx.fillRect(0, 0, W, ctx.canvas.height); }
+      y = 30 * s;
+      text("Strobrie", { font: `700 ${24 * s}px Georgia, serif`, lh: 17 * s });
+      text("by Joanne", { font: `italic ${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+      text(CAFE.address, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 13 * s });
+      text(CAFE.phones, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
+      dash();
+      const nm = activeTab ? activeTab.label : customTable.trim();
+      const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      row(nm, dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+      y += 4 * s;
+      cart.forEach((c) => {
+        const lt = fmt(c.price * c.qty);
+        if (isDeliveryLine(c)) {
+          row(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s });
+        } else {
+          const { base, mods } = splitItem(c.name);
+          const nmTxt = (c.qty > 1 ? `${c.qty}× ` : "") + drinkFullName(base, c.category);
+          row(nmTxt, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s });
+          (mods ? mods.split(", ") : []).forEach((p) => {
+            text(p, { font: `${12 * s}px Georgia, serif`, color: "#8a6f5e", align: "left", x: padX + 2 * s, lh: 15 * s });
+          });
+        }
+        y += 3 * s;
+      });
+      dash();
+      if (discount > 0) {
+        row("Subtotal", fmt(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+        row("Loyalty discount", "−" + fmt(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s });
+      }
+      row("Total", fmt(finalTotal), { font: `700 ${20 * s}px Georgia, serif`, lh: 24 * s });
+      dash();
+      text("Kindly pay into the following account", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 18 * s });
+      text(PAY_ACCOUNT, { font: `700 ${17 * s}px Georgia, serif`, lh: 20 * s });
+      text("Strobrie Limited", { font: `700 ${12 * s}px Georgia, serif`, lh: 15 * s });
+      text("Moniepoint", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
+      text("Please send evidence of payment", { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 14 * s });
+      text("and the name on the account.", { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+      text("PLEASE NOTE THAT PAYMENT", { font: `700 ${11.5 * s}px Georgia, serif`, color: "#9a3b2a", lh: 14 * s });
+      text("VALIDATES ORDERS", { font: `700 ${11.5 * s}px Georgia, serif`, color: "#9a3b2a", lh: 14 * s });
+      y += 26 * s;
+      return y;
+    };
+    const measureCtx = document.createElement("canvas").getContext("2d");
+    const H = Math.ceil(build(measureCtx, false));
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    build(canvas.getContext("2d"), true);
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/jpeg", 0.95);
+    a.download = `strobrie-bill-${Date.now()}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   async function searchCustomer() {
@@ -1517,7 +1600,7 @@ export default function Sell() {
               </div>
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "#8a6f5e", marginBottom: 10 }}>
-                <span>{(activeTab ? activeTab.label : orderName) || ORDER_TYPE_LABEL[orderType] || "Bill"}</span>
+                <span>{activeTab ? activeTab.label : customTable.trim()}</span>
                 <span>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
               </div>
 
@@ -1562,16 +1645,23 @@ export default function Sell() {
               </div>
 
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
-              <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a6f5e", lineHeight: 1.5 }}>
-                <div style={{ fontWeight: 700, color: "#2c201a", marginBottom: 2 }}>Pay by transfer</div>
-                <div>Zenith Bank · Strobrie Limited</div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>1015608351</div>
-                <div style={{ marginTop: 8, fontStyle: "italic" }}>Thank you! ☕</div>
+              <div style={{ textAlign: "center", fontSize: 12, color: "#5a463a", lineHeight: 1.55 }}>
+                <div style={{ marginBottom: 4 }}>Kindly pay into the following account</div>
+                <div style={{ fontSize: 17, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>{PAY_ACCOUNT}</div>
+                <div style={{ fontWeight: 700, color: "#2c201a" }}>Strobrie Limited</div>
+                <div style={{ marginBottom: 8 }}>Moniepoint</div>
+                <div style={{ fontSize: 11.5, color: "#8a6f5e" }}>Please send evidence of payment and the name on the account.</div>
+                <div style={{ marginTop: 10, fontSize: 11.5, fontWeight: 700, color: "#9a3b2a", textTransform: "uppercase", letterSpacing: 0.5 }}>
+                  Please note that payment validates orders
+                </div>
               </div>
             </div>
             <div style={{ textAlign: "center", marginTop: 12 }}>
-              <div style={{ fontSize: 12, color: "#fff", opacity: 0.85, marginBottom: 8 }}>Screenshot this to send to the customer</div>
-              <button className="mini-btn" onClick={() => setShowBill(false)} style={{ background: "#fff" }}>Close</button>
+              <div style={{ fontSize: 12, color: "#fff", opacity: 0.85, marginBottom: 8 }}>Download or screenshot to send to the customer</div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                <button className="log-btn" onClick={downloadBillJpeg} style={{ margin: 0 }}>Download JPEG</button>
+                <button className="mini-btn" onClick={() => setShowBill(false)} style={{ background: "#fff" }}>Close</button>
+              </div>
             </div>
           </div>
         </div>
