@@ -1741,11 +1741,8 @@ export default function Sell() {
               </div>
             </div>
             <div style={{ textAlign: "center", marginTop: 12 }}>
-              <div style={{ fontSize: 12, color: "#fff", opacity: 0.85, marginBottom: 8 }}>Download or screenshot to send to the customer</div>
-              <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                <button className="log-btn" onClick={downloadBillJpeg} style={{ margin: 0 }}>Download JPEG</button>
-                <button className="mini-btn" onClick={() => setShowBill(false)} style={{ background: "#fff" }}>Close</button>
-              </div>
+              <div style={{ fontSize: 12, color: "#fff", opacity: 0.85, marginBottom: 8 }}>Screenshot this to send to the customer</div>
+              <button className="mini-btn" onClick={() => setShowBill(false)} style={{ background: "#fff" }}>Close</button>
             </div>
           </div>
         </div>
