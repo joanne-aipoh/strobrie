@@ -794,24 +794,24 @@ export default function Sell() {
             y += 3 * s;
           });
           dash(6 * s, 12 * s); // second divider
-          // Subtotal / Total / Tax group, in the receipt's order.
+          // Subtotal / Tax / Total due group, in the receipt's order with the
+          // emphasised amount due last (VAT already included in the prices).
           row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
           if (discount > 0) {
             row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
           }
+          const billTax = Math.round((finalTotal * VAT_RATE) / (100 + VAT_RATE));
+          row(`Tax inc. ${VAT_RATE}%`, billMoney(billTax), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 20 * s, rightFont: `${13 * s}px ${SANS}` });
           const tBandTop = y, tBandH = 36 * s;
           roundRect(padX, tBandTop, W - 2 * padX, tBandH, 8 * s, PINK_BG);
           y += 24 * s;
           if (draw) {
             ctx.fillStyle = PINK; ctx.textBaseline = "alphabetic";
-            ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.textAlign = "left"; ctx.fillText("Total", padX + 12 * s, y);
+            ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.textAlign = "left"; ctx.fillText("Total due", padX + 12 * s, y);
             ctx.font = `700 ${20 * s}px ${SANS}`; ctx.textAlign = "right"; ctx.fillText(billMoney(finalTotal), W - padX - 12 * s, y);
           }
-          y += tBandH - 24 * s + 17 * s;
-          // Tax line in the receipt's row style (VAT already in the prices).
-          const billTax = Math.round((finalTotal * VAT_RATE) / (100 + VAT_RATE));
-          row(`Tax inc. ${VAT_RATE}%`, billMoney(billTax), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 6 * s, rightFont: `${13 * s}px ${SANS}` });
-          dash(10 * s, 20 * s); // third divider
+          y += tBandH - 24 * s + 8 * s;
+          dash(); // third divider
           // Force the break before "and" so the two lines are balanced.
           text("Kindly pay into the following account", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
           text("and please send evidence of payment.", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
@@ -1796,11 +1796,11 @@ export default function Sell() {
                   <span>Loyalty discount</span><span>−{billMoney(discount)}</span>
                 </div>
               )}
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "7px 12px" }}>
-                <span>Total</span><span>{billMoney(finalTotal)}</span>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e", marginTop: 7 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e", marginBottom: 7 }}>
                 <span>Tax inc. {VAT_RATE}%</span><span>{billMoney(Math.round((finalTotal * VAT_RATE) / (100 + VAT_RATE)))}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "7px 12px" }}>
+                <span>Total due</span><span>{billMoney(finalTotal)}</span>
               </div>
 
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
