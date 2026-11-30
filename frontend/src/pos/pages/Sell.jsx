@@ -815,7 +815,14 @@ export default function Sell() {
           const nBandTop = y, nBandH = 30 * s;
           roundRect(padX, nBandTop, W - 2 * padX, nBandH, 8 * s, PINK_BG);
           y += 19 * s;
-          text("PLEASE NOTE THAT PAYMENT VALIDATES ORDERS", { font: `700 ${11 * s}px Georgia, serif`, color: PINK, lh: nBandH - 19 * s });
+          // Shrink the text until it fits inside the band with side padding,
+          // so the first/last letters are always covered by the pink.
+          const nLabel = "PLEASE NOTE THAT PAYMENT VALIDATES ORDERS";
+          const nAvail = W - 2 * padX - 24 * s;
+          let nfz = 11;
+          ctx.font = `700 ${nfz * s}px Georgia, serif`;
+          while (ctx.measureText(nLabel).width > nAvail && nfz > 7) { nfz -= 0.5; ctx.font = `700 ${nfz * s}px Georgia, serif`; }
+          text(nLabel, { font: `700 ${nfz * s}px Georgia, serif`, color: PINK, lh: nBandH - 19 * s });
           y += 22 * s;
           return y;
         };
@@ -1787,7 +1794,7 @@ export default function Sell() {
                 <div style={{ fontSize: 17, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>{PAY_ACCOUNT}</div>
                 <div style={{ fontWeight: 700, color: "#2c201a" }}>Strobrie Limited</div>
                 <div>Moniepoint</div>
-                <div style={{ marginTop: 12, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "8px 10px", fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>
+                <div style={{ marginTop: 12, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "8px 10px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.3 }}>
                   Please note that payment validates orders
                 </div>
               </div>
