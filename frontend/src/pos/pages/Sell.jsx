@@ -739,23 +739,6 @@ export default function Sell() {
               y += lh;
             });
           };
-          // Centered wrapped paragraph (e.g. the pay-in instruction line).
-          const centerPara = (t, { font, color = "#2c201a", lh, maxW = W - 2 * padX }) => {
-            ctx.font = font;
-            const words = String(t).split(" ");
-            const lines = [];
-            let cur = "";
-            words.forEach((w) => {
-              const test = cur ? cur + " " + w : w;
-              if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; }
-              else cur = test;
-            });
-            if (cur) lines.push(cur);
-            lines.forEach((ln) => {
-              if (draw) { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillText(ln, cx, y); }
-              y += lh;
-            });
-          };
           const roundRect = (x, yt, w, h, r, color) => {
             if (!draw) return;
             ctx.fillStyle = color; ctx.beginPath();
@@ -821,8 +804,10 @@ export default function Sell() {
           }
           y += tBandH - 24 * s + 6 * s;
           dash();
-          centerPara("Kindly pay into the following account and please send evidence of payment.", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
-          y += 3 * s;
+          // Force the break before "and" so the two lines are balanced.
+          text("Kindly pay into the following account", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
+          text("and please send evidence of payment.", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
+          y += 12 * s; // breathing room before the account number
           text(PAY_ACCOUNT, { font: `700 ${17 * s}px Georgia, serif`, lh: 20 * s });
           text("Strobrie Limited", { font: `700 ${12 * s}px Georgia, serif`, lh: 15 * s });
           text("Moniepoint", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 18 * s });
@@ -1798,7 +1783,7 @@ export default function Sell() {
 
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
               <div style={{ textAlign: "center", fontSize: 12, color: "#5a463a", lineHeight: 1.55 }}>
-                <div style={{ marginBottom: 8 }}>Kindly pay into the following account and please send evidence of payment.</div>
+                <div style={{ marginBottom: 14 }}>Kindly pay into the following account<br />and please send evidence of payment.</div>
                 <div style={{ fontSize: 17, fontWeight: 700, color: "#2c201a", letterSpacing: 1 }}>{PAY_ACCOUNT}</div>
                 <div style={{ fontWeight: 700, color: "#2c201a" }}>Strobrie Limited</div>
                 <div>Moniepoint</div>
