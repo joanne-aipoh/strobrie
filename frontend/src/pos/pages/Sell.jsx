@@ -722,8 +722,10 @@ export default function Sell() {
         text(CAFE.phones, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
         dash();
         const nm = activeTab ? activeTab.label : customTable.trim();
-        const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-        row(nm, dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+        const now = new Date();
+        const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + " · " + now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
+        if (nm) text(nm, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 15 * s });
+        text(dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
         y += 4 * s;
         deliveryLast(cart).forEach((c) => {
           const lt = fmt(c.price * c.qty);
@@ -1638,9 +1640,15 @@ export default function Sell() {
                 <div style={{ fontSize: 10.5, color: "#9a8778" }}>{CAFE.phones}</div>
               </div>
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "#8a6f5e", marginBottom: 10 }}>
-                <span>{activeTab ? activeTab.label : customTable.trim()}</span>
-                <span>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+              <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a6f5e", marginBottom: 10 }}>
+                {(activeTab ? activeTab.label : customTable.trim()) && (
+                  <div style={{ marginBottom: 2 }}>{activeTab ? activeTab.label : customTable.trim()}</div>
+                )}
+                <div>
+                  {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  {" · "}
+                  {new Date().toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true })}
+                </div>
               </div>
 
               {deliveryLast(cart).map((c, idx) => {
