@@ -730,7 +730,7 @@ export default function Sell() {
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (e) {
       console.error("bill download failed", e);
-      alert("Couldn't save the bill image — please screenshot it instead.");
+      alert("Couldn't save the bill image — please screenshot it instead.\n\n[" + (e && (e.name + ": " + e.message) || String(e)) + "]");
     } finally {
       setSavingBill(false);
     }
