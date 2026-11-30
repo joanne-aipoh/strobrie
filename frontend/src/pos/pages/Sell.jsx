@@ -1569,7 +1569,7 @@ export default function Sell() {
         </button>
 
         <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={cart.length === 0} onClick={() => setShowBill(true)}>
-          Show Bill (for screenshot)
+          Show Bill
         </button>
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <button className="mini-btn" style={{ flex: 1 }} disabled={cart.length === 0} onClick={printCurrentOrder}>
