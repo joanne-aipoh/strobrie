@@ -14,7 +14,13 @@ const HFIA_BADGE = {
 const STATUS_TINT = {
   paid: { bg: "#dff0e0", color: "#1e7d34" },
   pending: { bg: "#fde4d0", color: "#b3500a" },
+  free: { bg: "#e4e7ec", color: "#566072" },
 };
+const STATUS_OPTS = [
+  { key: "pending", label: "Pending" },
+  { key: "paid", label: "Paid" },
+  { key: "free", label: "No payment" },
+];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function money(n) {
@@ -262,7 +268,7 @@ export default function SpaceBookings() {
             <div><label style={label}>Balance due</label><div style={{ ...field, background: "var(--cream)", fontWeight: 700, color: "var(--rust-dark)" }}>{money(formBalance)}</div></div>
             <div>
               <label style={label}>Payment status</label>
-              <select value={form.status} onChange={set("status")} style={field}><option value="pending">Pending</option><option value="paid">Paid</option></select>
+              <select value={form.status} onChange={set("status")} style={field}>{STATUS_OPTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select>
             </div>
           </div>
           <div style={{ marginTop: 10 }}>
@@ -412,7 +418,7 @@ function SectionLabel({ children }) {
 }
 
 function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId, onRemove }) {
-  const paid = r.status === "paid";
+  const tint = STATUS_TINT[r.status] || STATUS_TINT.pending;
   const hfia = HFIA_BADGE[r.hfia_approved];
   return (
     <div className="panel" style={{ background: "var(--cream-2)", boxShadow: "none", marginBottom: 10, opacity: past ? 0.72 : 1 }}>
@@ -422,9 +428,8 @@ function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId,
           {r.start_time && <span style={{ fontSize: 13, color: "var(--ink-soft)", marginLeft: 8 }}>{timeRange(r.start_time, r.end_time)}</span>}
         </div>
         <select value={r.status} onChange={(e) => onStatus(r, e.target.value)}
-          style={{ background: paid ? "#dff0e0" : "#fde4d0", color: paid ? "#1e7d34" : "#b3500a", border: "none", borderRadius: 999, padding: "5px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>
-          <option value="pending" style={{ background: "#fff", color: "var(--ink)" }}>Pending</option>
-          <option value="paid" style={{ background: "#fff", color: "var(--ink)" }}>Paid</option>
+          style={{ background: tint.bg, color: tint.color, border: "none", borderRadius: 999, padding: "5px 12px", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>
+          {STATUS_OPTS.map((s) => <option key={s.key} value={s.key} style={{ background: "#fff", color: "var(--ink)" }}>{s.label}</option>)}
         </select>
       </div>
       <div style={{ fontSize: 14.5, marginTop: 4, fontWeight: 600 }}>

@@ -16,7 +16,7 @@ class SpaceBookingBase(BaseModel):
     end_time: str | None = Field(default=None, max_length=5)
     space_fee: int = Field(default=0, ge=0)
     deposit_paid: int = Field(default=0, ge=0)
-    status: Literal["pending", "paid"] = "pending"
+    status: Literal["pending", "paid", "free"] = "pending"
     notes: str | None = Field(default=None, max_length=2000)
 
 
