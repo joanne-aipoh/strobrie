@@ -56,7 +56,7 @@ export const CAR_DELIVERY_FEES = {
   Apo: 5000,
   "Apo Resettlement": 6000,
   Asokoro: 5000,
-  "Central Business District (CBD)": 4000,
+  "CBD": 4000,
   Durumi: 4000,
   Dutse: 10000,
   Galadimawa: 5000,

@@ -707,6 +707,31 @@ export default function Sell() {
           }
           y += lh;
         };
+        // Like row(), but wraps a long left name across lines so it never runs
+        // into the right-aligned price (price sits on the first line).
+        const nameRow = (name, price, { font, color = "#2c201a", lh }) => {
+          ctx.font = font;
+          const priceW = ctx.measureText(price).width;
+          const firstMax = W - 2 * padX - priceW - 12 * s;
+          const fullMax = W - 2 * padX;
+          const words = String(name).split(" ");
+          const lines = [];
+          let cur = "", max = firstMax;
+          words.forEach((w) => {
+            const test = cur ? cur + " " + w : w;
+            if (ctx.measureText(test).width > max && cur) { lines.push(cur); cur = w; max = fullMax; }
+            else cur = test;
+          });
+          if (cur) lines.push(cur);
+          lines.forEach((ln, i) => {
+            if (draw) {
+              ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = "alphabetic";
+              ctx.textAlign = "left"; ctx.fillText(ln, padX, y);
+              if (i === 0) { ctx.textAlign = "right"; ctx.fillText(price, W - padX, y); }
+            }
+            y += lh;
+          });
+        };
         const roundRect = (x, yt, w, h, r, color) => {
           if (!draw) return;
           ctx.fillStyle = color; ctx.beginPath();
@@ -740,11 +765,11 @@ export default function Sell() {
         deliveryLast(cart).forEach((c) => {
           const lt = billMoney(c.price * c.qty);
           if (isDeliveryLine(c)) {
-            row(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s });
+            nameRow(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s });
           } else {
             const { base, mods } = splitItem(c.name);
             const nmTxt = (c.qty > 1 ? `${c.qty}× ` : "") + drinkFullName(base, c.category);
-            row(nmTxt, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s });
+            nameRow(nmTxt, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s });
             (mods ? mods.split(", ") : []).forEach((p) => {
               text(inchify(p), { font: `${12 * s}px Georgia, serif`, color: "#8a6f5e", align: "left", x: padX + 2 * s, lh: 15 * s });
             });
@@ -1663,9 +1688,9 @@ export default function Sell() {
                 const lineTotal = c.price * c.qty;
                 if (isDeliveryLine(c)) {
                   return (
-                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, margin: "6px 0" }}>
-                      <span>{c.name}</span>
-                      <span>{billMoney(lineTotal)}</span>
+                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, margin: "6px 0" }}>
+                      <span style={{ minWidth: 0 }}>{c.name}</span>
+                      <span style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{billMoney(lineTotal)}</span>
                     </div>
                   );
                 }
@@ -1673,9 +1698,9 @@ export default function Sell() {
                 const parts = mods ? mods.split(", ") : [];
                 return (
                   <div key={idx} style={{ margin: "8px 0" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 600 }}>
-                      <span style={{ paddingRight: 10 }}>{c.qty > 1 ? `${c.qty}× ` : ""}{drinkFullName(base, c.category)}</span>
-                      <span style={{ whiteSpace: "nowrap" }}>{billMoney(lineTotal)}</span>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: 600 }}>
+                      <span style={{ minWidth: 0 }}>{c.qty > 1 ? `${c.qty}× ` : ""}{drinkFullName(base, c.category)}</span>
+                      <span style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{billMoney(lineTotal)}</span>
                     </div>
                     {parts.map((p, i) => (
                       <div key={i} style={{ fontSize: 12, color: "#8a6f5e", paddingLeft: 2 }}>{inchify(p)}</div>
