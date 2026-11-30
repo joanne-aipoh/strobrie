@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { posApi } from "../posApi.js";
 import { markPotteryBookingsSeen } from "../usePotteryAlerts.js";
 
@@ -35,7 +35,8 @@ export default function PotteryAdmin() {
   const [rescheduling, setRescheduling] = useState(null); // booking id being moved
   const [rsForm, setRsForm] = useState({ date: "", time: "" });
   const [showWalkin, setShowWalkin] = useState(false);
-  const [walkin, setWalkin] = useState({ date: "", time: "", session_type: "public", seats: 1, name: "", phone: "", amount: "" });
+  const [walkin, setWalkin] = useState({ date: "", time: "", session_type: "public", seats: 1, name: "", phone: "", amount: "", fromRequestId: null });
+  const walkinRef = useRef(null);
 
   function load() {
     return Promise.all([posApi.potteryOverview(), posApi.potteryBookings(), posApi.potteryRequests(), posApi.potteryCourses()])
@@ -106,7 +107,7 @@ export default function PotteryAdmin() {
   function openWalkin() {
     setError("");
     setWalkin({
-      date: new Date().toLocaleDateString("en-CA"), // today; staff can pick a past date
+      date: new Date().toLocaleDateString("en-CA"), // today; staff can pick a past or future date
       time: timeOpts[0]?.time || "10:00",
       session_type: "public",
       seats: 1,
@@ -114,8 +115,29 @@ export default function PotteryAdmin() {
       name: "",
       phone: "",
       amount: String(PRICE_PUBLIC),
+      fromRequestId: null,
     });
     setShowWalkin(true);
+  }
+
+  // Turn a private-session request into a booking without re-typing the
+  // customer's details. Prefills name/phone and defaults to Private; staff
+  // still pick the date, time and confirm the amount.
+  function bookFromRequest(r) {
+    setError("");
+    setWalkin({
+      date: "",
+      time: timeOpts[0]?.time || "10:00",
+      session_type: "private",
+      seats: 1,
+      glaze: false,
+      name: r.customer_name || "",
+      phone: r.customer_phone || "",
+      amount: String(suggestAmount("private", 1, false)),
+      fromRequestId: r.id,
+    });
+    setShowWalkin(true);
+    setTimeout(() => walkinRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   }
 
   async function addWalkin() {
@@ -135,6 +157,15 @@ export default function PotteryAdmin() {
         amount: Number(w.amount) || 0,
         glaze: !!w.glaze,
       });
+      // Booked straight from a request → mark that request handled too.
+      if (w.fromRequestId) {
+        try {
+          await posApi.potteryHandleRequest(w.fromRequestId);
+          window.dispatchEvent(new Event("pottery-requests-changed"));
+        } catch {
+          /* booking already saved; handled flag is a nicety */
+        }
+      }
       setShowWalkin(false);
       await load();
     } catch (e) {
@@ -253,9 +284,11 @@ export default function PotteryAdmin() {
           </button>
         </div>
         {showWalkin && (
-          <div style={{ background: "var(--cream-2)", borderRadius: 8, padding: 12, margin: "10px 0" }}>
+          <div ref={walkinRef} style={{ background: "var(--cream-2)", borderRadius: 8, padding: 12, margin: "10px 0" }}>
             <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 8 }}>
-              Record a session booked &amp; paid in person at the café.
+              {walkin.fromRequestId
+                ? `Booking ${walkin.name || "this request"} — pick the date, time and confirm the amount.`
+                : "Record a session booked & paid in person at the café."}
             </div>
             <div className="form-grid">
               <div className="form-field">
@@ -263,7 +296,6 @@ export default function PotteryAdmin() {
                 <input
                   type="date"
                   value={walkin.date}
-                  max={new Date().toLocaleDateString("en-CA")}
                   onChange={(e) => setWalkin((w) => ({ ...w, date: e.target.value }))}
                 />
               </div>
@@ -482,6 +514,9 @@ export default function PotteryAdmin() {
                   )}
                 </div>
                 <span style={{ display: "flex", gap: 10, alignItems: "center", whiteSpace: "nowrap" }}>
+                  <button className="link-btn" style={{ fontWeight: 700, color: "var(--rust-dark)" }} onClick={() => bookFromRequest(r)}>
+                    Book this →
+                  </button>
                   {r.status === "new" ? (
                     <button className="link-btn" onClick={() => handleRequest(r.id)}>
                       Mark handled
