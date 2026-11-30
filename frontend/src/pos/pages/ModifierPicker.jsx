@@ -4,6 +4,9 @@ function fmt(n) {
   return "₦" + Math.round(n).toLocaleString();
 }
 
+// Spell out the inch mark on size labels: 4" -> 4 inches (display only).
+const inchify = (s) => String(s).replace(/(\d)\s*"/g, "$1 inches");
+
 // Shown when a product with modifier groups is tapped on the Sell screen.
 //   variant = pick one, its price sets the line (options may be label-only, e.g.
 //             a flavour that doesn't set the price on its own)
@@ -46,7 +49,7 @@ export default function ModifierPicker({ product, onAdd, onCancel }) {
           // price. A ₦0 option is an included choice (eggs style, "served with"…)
           // and must NOT wipe the item's base price.
           if (typeof opt.price === "number" && opt.price > 0) b = opt.price;
-          parts.push(opt.label);
+          parts.push(inchify(opt.label));
         }
       }
     });
@@ -55,7 +58,7 @@ export default function ModifierPicker({ product, onAdd, onCancel }) {
         const oi = sel[gi] ?? 0;
         const opt = g.options[oi];
         b = matrixPrice(g, oi);
-        if (opt) parts.push(opt.label);
+        if (opt) parts.push(inchify(opt.label));
       }
     });
     let p = b;
@@ -66,7 +69,7 @@ export default function ModifierPicker({ product, onAdd, onCancel }) {
             p += optAmount(opt, b);
             // Prefix extras with "+" so they read as add-ons, distinct from the
             // included choices (flavour, size, etc.) on receipts and the till.
-            parts.push(`+ ${opt.label}`);
+            parts.push(`+ ${inchify(opt.label)}`);
           }
         });
       }
@@ -118,7 +121,7 @@ export default function ModifierPicker({ product, onAdd, onCancel }) {
                     className={`cat-btn ${selected ? "active" : ""}`}
                     onClick={() => (isPick(g) ? setSel((prev) => ({ ...prev, [gi]: oi })) : toggleAddon(gi, oi))}
                   >
-                    {opt.label}
+                    {inchify(opt.label)}
                     {priceLabel && <span style={{ opacity: 0.85, marginLeft: 6 }}>{priceLabel}</span>}
                   </button>
                 );

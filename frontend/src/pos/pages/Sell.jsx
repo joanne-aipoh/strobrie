@@ -11,6 +11,8 @@ import { areaOptionsFor, deliveryFeeFor } from "../../shop/deliveryAreas.js";
 
 const DELIVERY_CATEGORY = "Delivery";
 const isDeliveryLine = (c) => c.category === DELIVERY_CATEGORY;
+// Spell out the inch mark on size labels: 4" -> 4 inches (display only).
+const inchify = (s) => String(s || "").replace(/(\d)\s*"/g, "$1 inches");
 // For bills/receipts: list the delivery fee after the items (stable sort).
 const deliveryLast = (lines) => [...lines].sort((a, b) => (isDeliveryLine(a) ? 1 : 0) - (isDeliveryLine(b) ? 1 : 0));
 
@@ -741,7 +743,7 @@ export default function Sell() {
             const nmTxt = (c.qty > 1 ? `${c.qty}× ` : "") + drinkFullName(base, c.category);
             row(nmTxt, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s });
             (mods ? mods.split(", ") : []).forEach((p) => {
-              text(p, { font: `${12 * s}px Georgia, serif`, color: "#8a6f5e", align: "left", x: padX + 2 * s, lh: 15 * s });
+              text(inchify(p), { font: `${12 * s}px Georgia, serif`, color: "#8a6f5e", align: "left", x: padX + 2 * s, lh: 15 * s });
             });
           }
           y += 3 * s;
@@ -1673,7 +1675,7 @@ export default function Sell() {
                       <span style={{ whiteSpace: "nowrap" }}>{fmt(lineTotal)}</span>
                     </div>
                     {parts.map((p, i) => (
-                      <div key={i} style={{ fontSize: 12, color: "#8a6f5e", paddingLeft: 2 }}>{p}</div>
+                      <div key={i} style={{ fontSize: 12, color: "#8a6f5e", paddingLeft: 2 }}>{inchify(p)}</div>
                     ))}
                   </div>
                 );
