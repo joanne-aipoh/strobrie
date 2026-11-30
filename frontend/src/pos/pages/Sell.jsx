@@ -726,7 +726,7 @@ export default function Sell() {
           text("Strobrie", { font: `700 ${24 * s}px Georgia, serif`, lh: 17 * s });
           text("by Joanne", { font: `italic ${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 18 * s });
         }
-        text(CAFE.address, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 13 * s });
+        text(CAFE.address, { font: `700 ${11 * s}px Georgia, serif`, color: "#5a463a", lh: 13 * s });
         text(CAFE.phones, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
         dash();
         const now = new Date();
@@ -1643,7 +1643,7 @@ export default function Sell() {
             <div onClick={(e) => e.stopPropagation()} style={{ background: "#ffffff", borderRadius: 14, padding: "22px 20px", boxShadow: "0 12px 40px rgba(0,0,0,0.3)", fontFamily: "'Georgia', serif", color: "#2c201a" }}>
               <div style={{ textAlign: "center" }}>
                 <img src="/strobrie-logo.png" alt="Strobrie by Joanne" style={{ height: 92, objectFit: "contain", marginBottom: 4 }} />
-                <div style={{ fontSize: 10.5, color: "#9a8778", lineHeight: 1.4 }}>{CAFE.address}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#5a463a", lineHeight: 1.4 }}>{CAFE.address}</div>
                 <div style={{ fontSize: 10.5, color: "#9a8778" }}>{CAFE.phones}</div>
               </div>
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
