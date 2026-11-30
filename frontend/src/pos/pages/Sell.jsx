@@ -778,7 +778,11 @@ export default function Sell() {
           deliveryLast(cart).forEach((c) => {
             const lt = billMoney(c.price * c.qty);
             if (isDeliveryLine(c)) {
-              nameRow(c.name, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 18 * s, priceFont: `700 ${14 * s}px ${SANS}` });
+              const dm = c.name.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+              const dBase = dm ? dm[1] : c.name;
+              const dArea = dm ? dm[2] : "";
+              nameRow(dBase, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s, priceFont: `700 ${14 * s}px ${SANS}` });
+              if (dArea) text(dArea, { font: `${12 * s}px Georgia, serif`, color: "#8a6f5e", align: "left", x: padX + 2 * s, lh: 15 * s });
             } else {
               const { base, mods } = splitItem(c.name);
               const nmTxt = (c.qty > 1 ? `${c.qty}× ` : "") + drinkFullName(base, c.category);
@@ -1751,10 +1755,16 @@ export default function Sell() {
               {deliveryLast(cart).map((c, idx) => {
                 const lineTotal = c.price * c.qty;
                 if (isDeliveryLine(c)) {
+                  const dm = c.name.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+                  const dBase = dm ? dm[1] : c.name;
+                  const dArea = dm ? dm[2] : "";
                   return (
-                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: 600, margin: "6px 0" }}>
-                      <span style={{ minWidth: 0 }}>{c.name}</span>
-                      <span style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{billMoney(lineTotal)}</span>
+                    <div key={idx} style={{ margin: "8px 0" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, fontWeight: 600 }}>
+                        <span style={{ minWidth: 0 }}>{dBase}</span>
+                        <span style={{ whiteSpace: "nowrap", flexShrink: 0 }}>{billMoney(lineTotal)}</span>
+                      </div>
+                      {dArea && <div style={{ fontSize: 12, color: "#8a6f5e", paddingLeft: 2 }}>{dArea}</div>}
                     </div>
                   );
                 }
