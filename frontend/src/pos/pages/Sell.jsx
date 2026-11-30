@@ -895,7 +895,8 @@ export default function Sell() {
     setCart((prev) => {
       const items = prev.filter((c) => !isDeliveryLine(c));
       if (fee > 0 && area) {
-        items.push({ menuItemId: null, name: `Delivery (${area})`, category: DELIVERY_CATEGORY, qty: 1, price: fee });
+        const label = method === "car" ? "Car Delivery" : "Bike Delivery";
+        items.push({ menuItemId: null, name: `${label} (${area})`, category: DELIVERY_CATEGORY, qty: 1, price: fee });
       }
       return items;
     });
@@ -1476,7 +1477,6 @@ export default function Sell() {
                 <div className="cart-line" key={idx}>
                   <div className="info">
                     <div className="n">{c.name}</div>
-                    <div className="mods">{deliveryMethod === "car" ? "Car" : "Bike"} delivery</div>
                     <div className="p" style={{ cursor: "default", textDecoration: "none" }}>{fmt(c.price)}</div>
                   </div>
                   <button className="remove-btn" onClick={() => { setDeliveryArea(""); applyDeliveryLine(deliveryMethod, ""); }}>
