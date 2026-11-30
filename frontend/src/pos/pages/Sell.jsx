@@ -687,39 +687,194 @@ export default function Sell() {
     });
   }
 
-  // Download the customer bill exactly as it appears — captures the real
-  // bill card element (same fonts, dashed dividers, spacing and full height)
-  // to a PNG, so the saved image matches the on-screen card pixel-for-pixel.
-  // The logo must be fully loaded first: a half-loaded <img> paints at its
-  // intrinsic size and blows out the layout, which is what broke earlier.
+  // Draw the customer bill straight onto a <canvas> and return it as a PNG
+  // Blob. No foreignObject, no external-origin tainting (the logo is
+  // same-origin) — so this works on every device, unlike the DOM-screenshot
+  // path above, which returns null on some tablet browsers. Fidelity is very
+  // close to the on-screen card; amounts are drawn in a sans font because some
+  // serif fallbacks paint a bar across the ₦ glyph on canvas.
+  function renderBillCanvasBlob() {
+    return new Promise((resolve, reject) => {
+      const s = 2, W = 340 * s, padX = 20 * s, cx = W / 2;
+      const PINK = "#c23f68", PINK_BG = "#fbe6dd", CARD = "#ffffff";
+      const SANS = "Arial, Helvetica, sans-serif";
+      const render = (logo) => {
+        const build = (ctx, draw) => {
+          let y = 0;
+          const text = (t, { font, color = "#2c201a", align = "center", x = cx, lh }) => {
+            if (draw) { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic"; ctx.fillText(t, x, y); }
+            y += lh;
+          };
+          const row = (left, right, { font, color = "#2c201a", lh, leftColor, rightFont }) => {
+            if (draw) {
+              ctx.textBaseline = "alphabetic";
+              ctx.font = font; ctx.textAlign = "left"; ctx.fillStyle = leftColor || color; ctx.fillText(left, padX, y);
+              ctx.font = rightFont || font; ctx.textAlign = "right"; ctx.fillStyle = color; ctx.fillText(right, W - padX, y);
+            }
+            y += lh;
+          };
+          // Wrap a long left name so it never collides with the right price.
+          const nameRow = (name, price, { font, color = "#2c201a", lh, priceFont }) => {
+            const pf = priceFont || font;
+            ctx.font = pf;
+            const priceW = ctx.measureText(price).width;
+            ctx.font = font;
+            const firstMax = W - 2 * padX - priceW - 12 * s;
+            const fullMax = W - 2 * padX;
+            const words = String(name).split(" ");
+            const lines = [];
+            let cur = "", max = firstMax;
+            words.forEach((w) => {
+              const test = cur ? cur + " " + w : w;
+              if (ctx.measureText(test).width > max && cur) { lines.push(cur); cur = w; max = fullMax; }
+              else cur = test;
+            });
+            if (cur) lines.push(cur);
+            lines.forEach((ln, i) => {
+              if (draw) {
+                ctx.fillStyle = color; ctx.textBaseline = "alphabetic";
+                ctx.font = font; ctx.textAlign = "left"; ctx.fillText(ln, padX, y);
+                if (i === 0) { ctx.font = pf; ctx.textAlign = "right"; ctx.fillText(price, W - padX, y); }
+              }
+              y += lh;
+            });
+          };
+          // Centered wrapped paragraph (e.g. the pay-in instruction line).
+          const centerPara = (t, { font, color = "#2c201a", lh, maxW = W - 2 * padX }) => {
+            ctx.font = font;
+            const words = String(t).split(" ");
+            const lines = [];
+            let cur = "";
+            words.forEach((w) => {
+              const test = cur ? cur + " " + w : w;
+              if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; }
+              else cur = test;
+            });
+            if (cur) lines.push(cur);
+            lines.forEach((ln) => {
+              if (draw) { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillText(ln, cx, y); }
+              y += lh;
+            });
+          };
+          const roundRect = (x, yt, w, h, r, color) => {
+            if (!draw) return;
+            ctx.fillStyle = color; ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x, yt, w, h, r); else ctx.rect(x, yt, w, h);
+            ctx.fill();
+          };
+          const dash = () => {
+            y += 8 * s;
+            if (draw) { ctx.strokeStyle = "#d8c3ac"; ctx.lineWidth = 1.5 * s; ctx.setLineDash([4 * s, 4 * s]); ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); ctx.stroke(); ctx.setLineDash([]); }
+            y += 10 * s;
+          };
+          if (draw) { ctx.fillStyle = CARD; ctx.fillRect(0, 0, W, ctx.canvas.height); }
+          y = 26 * s;
+          if (logo) {
+            const lh = 86 * s;
+            const lw = lh * (logo.naturalWidth / logo.naturalHeight);
+            if (draw) ctx.drawImage(logo, cx - lw / 2, y, lw, lh);
+            y += lh + 10 * s;
+          } else {
+            text("Strobrie", { font: `700 ${24 * s}px Georgia, serif`, lh: 17 * s });
+            text("by Joanne", { font: `italic ${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 18 * s });
+          }
+          text(CAFE.address, { font: `700 ${11 * s}px Georgia, serif`, color: "#5a463a", lh: 13 * s });
+          text(CAFE.phones, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
+          dash();
+          const now = new Date();
+          const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + " · " + now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
+          if (billName) text(billName, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 15 * s });
+          text(dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
+          y += 4 * s;
+          deliveryLast(cart).forEach((c) => {
+            const lt = billMoney(c.price * c.qty);
+            if (isDeliveryLine(c)) {
+              nameRow(c.name, lt, { font: `${14 * s}px Georgia, serif`, lh: 18 * s, priceFont: `${14 * s}px ${SANS}` });
+            } else {
+              const { base, mods } = splitItem(c.name);
+              const nmTxt = (c.qty > 1 ? `${c.qty}× ` : "") + drinkFullName(base, c.category);
+              nameRow(nmTxt, lt, { font: `600 ${14 * s}px Georgia, serif`, lh: 17 * s, priceFont: `700 ${14 * s}px ${SANS}` });
+              (mods ? mods.split(", ") : []).forEach((p) => {
+                text(inchify(p), { font: `${12 * s}px Georgia, serif`, color: "#8a6f5e", align: "left", x: padX + 2 * s, lh: 15 * s });
+              });
+            }
+            y += 3 * s;
+          });
+          dash();
+          if (discount > 0) {
+            row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
+            row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
+          }
+          y += 2 * s;
+          const tBandTop = y, tBandH = 36 * s;
+          roundRect(padX, tBandTop, W - 2 * padX, tBandH, 8 * s, PINK_BG);
+          y += 24 * s;
+          if (draw) {
+            ctx.fillStyle = PINK; ctx.textBaseline = "alphabetic";
+            ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.textAlign = "left"; ctx.fillText("Total", padX + 12 * s, y);
+            ctx.font = `700 ${20 * s}px ${SANS}`; ctx.textAlign = "right"; ctx.fillText(billMoney(finalTotal), W - padX - 12 * s, y);
+          }
+          y += tBandH - 24 * s + 6 * s;
+          dash();
+          centerPara("Kindly pay into the following account and please send evidence of payment.", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
+          y += 3 * s;
+          text(PAY_ACCOUNT, { font: `700 ${17 * s}px Georgia, serif`, lh: 20 * s });
+          text("Strobrie Limited", { font: `700 ${12 * s}px Georgia, serif`, lh: 15 * s });
+          text("Moniepoint", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 18 * s });
+          y += 4 * s;
+          const nBandTop = y, nBandH = 30 * s;
+          roundRect(padX, nBandTop, W - 2 * padX, nBandH, 8 * s, PINK_BG);
+          y += 19 * s;
+          text("PLEASE NOTE THAT PAYMENT VALIDATES ORDERS", { font: `700 ${11 * s}px Georgia, serif`, color: PINK, lh: nBandH - 19 * s });
+          y += 22 * s;
+          return y;
+        };
+        const measureCtx = document.createElement("canvas").getContext("2d");
+        const H = Math.ceil(build(measureCtx, false));
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        build(canvas.getContext("2d"), true);
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("canvas produced no image"))), "image/png");
+      };
+      const logo = new Image();
+      logo.onload = () => render(logo);
+      logo.onerror = () => render(null); // fall back to the text wordmark
+      logo.src = "/strobrie-logo.png";
+    });
+  }
+
+  // Download the customer bill as an image. Tries an exact screenshot of the
+  // real bill card first (perfect fidelity where the browser supports it);
+  // if that produces nothing — as on some tablet browsers, where
+  // html-to-image returns null — it falls back to drawing the bill onto a
+  // canvas, which works everywhere. Either way the file is saved via a Blob
+  // URL, since Chrome reports "Download failed" on large data: URLs.
   async function downloadBill() {
     const node = billRef.current;
-    if (!node || savingBill) return;
+    if (savingBill || (cart.length === 0 && !node)) return;
     setSavingBill(true);
     try {
-      const img = node.querySelector("img");
-      if (img && !img.complete) {
-        await new Promise((res) => {
-          img.onload = res;
-          img.onerror = res;
-        });
-      }
-      if (img && img.decode) {
+      let blob = null;
+      // 1) Exact screenshot of the on-screen card.
+      if (node) {
         try {
-          await img.decode();
-        } catch {
-          /* decode can reject on some devices; the load above is enough */
+          const img = node.querySelector("img");
+          if (img && !img.complete) {
+            await new Promise((res) => { img.onload = res; img.onerror = res; });
+          }
+          if (img && img.decode) { try { await img.decode(); } catch { /* load above is enough */ } }
+          const opts = { pixelRatio: 2, backgroundColor: "#ffffff" };
+          await toBlob(node, opts); // prime style/image inlining
+          blob = await toBlob(node, opts);
+        } catch (e) {
+          console.warn("exact bill capture failed; using canvas fallback", e);
+          blob = null;
         }
       }
-      const opts = { pixelRatio: 2, cacheBust: true, backgroundColor: "#ffffff" };
-      // First pass primes html-to-image's style/image inlining; the second
-      // pass is the clean one (first renders can come out blank on some tablets).
-      await toBlob(node, opts);
-      const blob = await toBlob(node, opts);
+      // 2) Canvas fallback (works on every device).
+      if (!blob) blob = await renderBillCanvasBlob();
       if (!blob) throw new Error("no image produced");
-      // Download via a Blob URL, not a data: URL — Android Chrome reports
-      // "Download failed" on large data: URLs (the bill is ~200 KB of base64),
-      // but handles blob: downloads fine.
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
