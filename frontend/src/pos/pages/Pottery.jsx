@@ -144,9 +144,11 @@ export default function PotteryAdmin() {
   const PRICE_PUBLIC = 15000;
   const PRICE_PRIVATE = 20000;
   const PRICE_GLAZE = 10000;
+  // Per person for both session types: private is ₦20k pp, public ₦15k pp,
+  // glaze ₦10k pp. Suggested only — staff can still edit the amount.
   const suggestAmount = (type, seats, glaze) => {
-    const n = type === "private" ? 1 : Number(seats) || 1;
-    return (type === "private" ? PRICE_PRIVATE : PRICE_PUBLIC * n) + (glaze ? PRICE_GLAZE * n : 0);
+    const n = Number(seats) || 1;
+    return (type === "private" ? PRICE_PRIVATE : PRICE_PUBLIC) * n + (glaze ? PRICE_GLAZE * n : 0);
   };
 
   function openWalkin() {
