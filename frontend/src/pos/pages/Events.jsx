@@ -13,6 +13,7 @@ export default function Events() {
   const navigate = useNavigate();
   const [events, setEvents] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [showPast, setShowPast] = useState(false);
 
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -111,50 +112,74 @@ export default function Events() {
 
   if (!events) return <p>Loading&hellip;</p>;
 
-  const sorted = [...events].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const todayIso = new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
+  const upcoming = [...events]
+    .filter((e) => (e.date || "") >= todayIso)
+    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const past = [...events]
+    .filter((e) => (e.date || "") < todayIso)
+    .sort((a, b) => (b.date || "").localeCompare(a.date || "")); // most recent first
+
+  const eventCard = (ev, isPast) => (
+    <div className="event-card" key={ev.id} onClick={() => navigate(posPath(`/events/${ev.id}`))} style={isPast ? { opacity: 0.6 } : undefined}>
+      {ev.image_url && (
+        <img
+          src={ev.image_url}
+          alt={ev.name}
+          style={{ width: "100%", maxHeight: 140, objectFit: "cover", borderRadius: 8, marginBottom: 8 }}
+        />
+      )}
+      <h4 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {ev.name}
+        <span className={`checkin-badge ${ev.published ? "in" : "out"}`}>
+          {ev.published ? "Live" : "Draft"}
+        </span>
+        {isPast && <span className="reason-tag">Past</span>}
+      </h4>
+      <div className="meta">
+        {ev.date}
+        {ev.time ? ` · ${ev.time}` : ""}
+        {ev.info_only
+          ? " · Info only"
+          : ` · ${ev.tickets_sold} ticket${ev.tickets_sold === 1 ? "" : "s"} sold${ev.capacity ? ` / ${ev.capacity} capacity` : ""}`}
+      </div>
+      <div>
+        {ev.info_only ? (
+          <span className="tier-chip">No sign-up — details only</span>
+        ) : (
+          ev.tiers.map((t) => (
+            <span className="tier-chip" key={t.id}>
+              {t.name} · {fmt(t.price)}
+            </span>
+          ))
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <>
       <div className="panel">
         <h3>Events</h3>
-        {sorted.length === 0 ? (
+        {upcoming.length === 0 && past.length === 0 ? (
           <div className="empty-note">No events yet.</div>
         ) : (
-          sorted.map((ev) => (
-            <div className="event-card" key={ev.id} onClick={() => navigate(posPath(`/events/${ev.id}`))}>
-              {ev.image_url && (
-                <img
-                  src={ev.image_url}
-                  alt={ev.name}
-                  style={{ width: "100%", maxHeight: 140, objectFit: "cover", borderRadius: 8, marginBottom: 8 }}
-                />
-              )}
-              <h4 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {ev.name}
-                <span className={`checkin-badge ${ev.published ? "in" : "out"}`}>
-                  {ev.published ? "Live" : "Draft"}
-                </span>
-              </h4>
-              <div className="meta">
-                {ev.date}
-                {ev.time ? ` · ${ev.time}` : ""}
-                {ev.info_only
-                  ? " · Info only"
-                  : ` · ${ev.tickets_sold} ticket${ev.tickets_sold === 1 ? "" : "s"} sold${ev.capacity ? ` / ${ev.capacity} capacity` : ""}`}
-              </div>
-              <div>
-                {ev.info_only ? (
-                  <span className="tier-chip">No sign-up — details only</span>
-                ) : (
-                  ev.tiers.map((t) => (
-                    <span className="tier-chip" key={t.id}>
-                      {t.name} · {fmt(t.price)}
-                    </span>
-                  ))
-                )}
-              </div>
-            </div>
-          ))
+          <>
+            {upcoming.length === 0 && (
+              <div className="empty-note">No upcoming events.</div>
+            )}
+            {upcoming.map((ev) => eventCard(ev, false))}
+            {past.length > 0 && (
+              <button
+                className="link-btn"
+                style={{ marginTop: 6, color: "var(--ink-soft)" }}
+                onClick={() => setShowPast((v) => !v)}
+              >
+                {showPast ? "Hide" : "Show"} past events ({past.length})
+              </button>
+            )}
+            {showPast && past.map((ev) => eventCard(ev, true))}
+          </>
         )}
         {canManageOps && (
           <button className="link-btn" style={{ marginTop: 10 }} onClick={() => setShowCreate((v) => !v)}>
