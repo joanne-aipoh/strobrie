@@ -106,7 +106,7 @@ function drinkFullName(base, category) {
   return base;
 }
 
-const ORDER_TYPE_LABEL = { dine_in: "Dine in", takeaway: "Takeaway/Delivery", delivery: "Takeaway/Delivery" };
+const ORDER_TYPE_LABEL = { dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" };
 
 // ---- logo raster ---------------------------------------------------------
 // The printer can't use the PNG logo directly, so once at startup we render it

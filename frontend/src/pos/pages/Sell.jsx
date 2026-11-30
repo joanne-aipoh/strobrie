@@ -7,6 +7,10 @@ import ApprovalModal from "./ApprovalModal.jsx";
 import ModifierPicker from "./ModifierPicker.jsx";
 import { RECEIPT_LOGO } from "../receiptLogo.js";
 import { directPrintOn, sendRaw, encodeReceipt, encodeKitchen, prepareLogo } from "../escpos.js";
+import { areaOptionsFor, deliveryFeeFor } from "../../shop/deliveryAreas.js";
+
+const DELIVERY_CATEGORY = "Delivery";
+const isDeliveryLine = (c) => c.category === DELIVERY_CATEGORY;
 
 const CATEGORY_ORDER = ["Hot Coffee", "Iced Coffee", "Special Brews", "Tea", "Juices", "Smoothies", "Milkshakes", "Lemonades", "Breakfast", "Lunch", "Brunch", "Bakery", "Cakes", "Cheesecakes", "Mocktails", "Cocktails", "Schweppes", "Beer", "Extras"];
 
@@ -54,7 +58,7 @@ const CAFE = {
   phones: "0809 070 1995 / 0802 912 5229",
 };
 const VAT_RATE = 7.5; // Nigerian VAT, already included in menu prices.
-const ORDER_TYPE_LABEL = { dine_in: "Dine in", takeaway: "Takeaway/Delivery", delivery: "Takeaway/Delivery" };
+const ORDER_TYPE_LABEL = { dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" };
 // The café's seats/tables, picked from a dropdown to name an order or tab.
 // "Custom" lets staff type anything (a walk-in, a customer's name, takeaway).
 const TABLES = ["Black Table", "Wood Table - Short", "Lovers Corner", "Rustic Table", "Reading Nook", "Blue sofa", "Outside"];
@@ -430,11 +434,21 @@ export default function Sell() {
   const [orderType, setOrderType] = useState(""); // "" (none yet) | dine_in | takeaway | delivery
   const [tableChoice, setTableChoice] = useState(""); // "" (none) | a table | CUSTOM
   const [customTable, setCustomTable] = useState("");
+  // Delivery: method (bike/car) + Abuja area drive the fee, which rides along as a
+  // cart line (category "Delivery") so it persists through tabs/offline and lands
+  // in Reports — but is kept off kitchen tickets.
+  const [deliveryMethod, setDeliveryMethod] = useState("bike");
+  const [deliveryArea, setDeliveryArea] = useState("");
   const [loyaltySkipped, setLoyaltySkipped] = useState(false); // "no loyalty for this order"
   const [orderNote, setOrderNote] = useState(""); // special request, printed on the kitchen/bar ticket
   // The one order name — from the table dropdown, or the custom field.
   // Only dine-in picks a table from the dropdown; takeaway/delivery type a name.
-  const orderName = (orderType === "dine_in" ? (tableChoice === CUSTOM ? customTable : tableChoice) : customTable).trim();
+  const orderName =
+    orderType === "dine_in"
+      ? (tableChoice === CUSTOM ? customTable : tableChoice).trim()
+      : orderType === "delivery"
+        ? (customTable.trim() || (deliveryArea ? `Delivery – ${deliveryArea}` : ""))
+        : customTable.trim();
   // Tables with an open ticket are occupied — hide them from the dropdown so a
   // new order can't be started on a table that's already in use. "Outside" is an
   // area that can hold several orders at once, so it's never treated as occupied.
@@ -447,7 +461,9 @@ export default function Sell() {
   const nameAnswered =
     orderType === "dine_in"
       ? tableChoice !== "" && (tableChoice !== CUSTOM || customTable.trim() !== "")
-      : customTable.trim() !== "";
+      : orderType === "delivery"
+        ? deliveryArea !== "" // area (hence fee) chosen; address is optional
+        : customTable.trim() !== "";
   const loyaltyAnswered = !!attachedCustomer || loyaltySkipped;
   const showLoyaltyStep = !!activeTab || (typeAnswered && nameAnswered);
   const setupDone = !!activeTab || (typeAnswered && nameAnswered && loyaltyAnswered);
@@ -625,7 +641,7 @@ export default function Sell() {
   function printCurrentOrder() {
     if (cart.length === 0) return;
     printKitchenTickets({
-      items: cart,
+      items: cart.filter((c) => !isDeliveryLine(c)),
       orderNo: activeTab ? activeTab.id : undefined,
       orderName: activeTab ? activeTab.label : orderName,
       orderType,
@@ -718,6 +734,8 @@ export default function Sell() {
     setOrderType("");
     setTableChoice("");
     setCustomTable("");
+    setDeliveryMethod("bike");
+    setDeliveryArea("");
     setLoyaltySkipped(false);
     setPayMethod("");
     setOrderNote("");
@@ -732,11 +750,34 @@ export default function Sell() {
     setOrderType("");
     setTableChoice("");
     setCustomTable("");
+    setDeliveryMethod("bike");
+    setDeliveryArea("");
     setLoyaltySkipped(false);
     setPayMethod("");
     setOrderNote("");
     setSavedFlash("");
     detachCustomer();
+  }
+
+  // Keep exactly one delivery-fee line in the cart, priced from (method, area).
+  function applyDeliveryLine(method, area) {
+    const fee = deliveryFeeFor(method, area);
+    setCart((prev) => {
+      const items = prev.filter((c) => !isDeliveryLine(c));
+      if (fee > 0 && area) {
+        items.push({ menuItemId: null, name: `Delivery (${area})`, category: DELIVERY_CATEGORY, qty: 1, price: fee });
+      }
+      return items;
+    });
+  }
+  function chooseDeliveryMethod(m) {
+    setDeliveryMethod(m);
+    setDeliveryArea(""); // areas (and fees) differ per method — re-pick
+    applyDeliveryLine(m, "");
+  }
+  function chooseDeliveryArea(a) {
+    setDeliveryArea(a);
+    applyDeliveryLine(deliveryMethod, a);
   }
 
   // Put a saved tab back on screen so it can be added to or paid off.
@@ -801,7 +842,7 @@ export default function Sell() {
         : await posApi.openTab({ staff_id: currentStaff.id, ...body });
       // Send the new items to the kitchen (whole order for a new tab, only the
       // added items when topping up an existing one).
-      const kitchen = kitchenDelta(cart, activeTab);
+      const kitchen = kitchenDelta(cart.filter((c) => !isDeliveryLine(c)), activeTab);
       // The kitchen + bar tickets print automatically whenever a ticket is saved
       // (only the newly-added items on a top-up, via kitchenDelta).
       if (kitchen.length) {
@@ -934,7 +975,7 @@ export default function Sell() {
       printReceipt(receipt);
       if (!activeTab) {
         printKitchenTickets({
-          items: cart,
+          items: cart.filter((c) => !isDeliveryLine(c)),
           orderNo: sale.id,
           orderName: receipt.orderName,
           orderType,
@@ -1119,7 +1160,12 @@ export default function Sell() {
             )}
             {(orderType === "" || orderType === "takeaway") && (
               <button className={`pay-btn ${orderType === "takeaway" ? "selected" : ""}`} onClick={() => setOrderType("takeaway")}>
-                Takeaway/Delivery
+                Takeaway
+              </button>
+            )}
+            {(orderType === "" || orderType === "delivery") && (
+              <button className={`pay-btn ${orderType === "delivery" ? "selected" : ""}`} onClick={() => setOrderType("delivery")}>
+                Delivery
               </button>
             )}
             {!activeTab && orderType !== "" && (
@@ -1160,6 +1206,42 @@ export default function Sell() {
               onChange={(e) => setCustomTable(e.target.value)}
               placeholder="Name / Address"
             />
+          )}
+          {!activeTab && orderType === "delivery" && (
+            <div>
+              <div className="pay-row" style={{ marginBottom: 6 }}>
+                {["bike", "car"].map((m) => (
+                  <button
+                    key={m}
+                    className={`pay-btn ${deliveryMethod === m ? "selected" : ""}`}
+                    onClick={() => chooseDeliveryMethod(m)}
+                  >
+                    {m === "bike" ? "Bike" : "Car"}
+                  </button>
+                ))}
+              </div>
+              <select className="order-input" value={deliveryArea} onChange={(e) => chooseDeliveryArea(e.target.value)}>
+                <option value="">Delivery area…</option>
+                {areaOptionsFor(deliveryMethod).map(({ name, fee }) => (
+                  <option key={name} value={name}>
+                    {name} — {fmt(fee)}
+                  </option>
+                ))}
+              </select>
+              <input
+                className="order-input"
+                type="text"
+                value={customTable}
+                onChange={(e) => setCustomTable(e.target.value)}
+                placeholder="Name / Address (optional)"
+                style={{ marginTop: 6 }}
+              />
+              {deliveryArea && (
+                <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 4 }}>
+                  {deliveryMethod === "bike" ? "Bike" : "Car"} delivery to {deliveryArea}: <strong>{fmt(deliveryFeeFor(deliveryMethod, deliveryArea))}</strong>
+                </div>
+              )}
+            </div>
           )}
         </div>
         {showLoyaltyStep && (attachedCustomer || !loyaltySkipped) && (attachedCustomer ? (
@@ -1253,6 +1335,20 @@ export default function Sell() {
           <>
         {cart.length > 0 &&
           cart.map((c, idx) => {
+            if (isDeliveryLine(c)) {
+              return (
+                <div className="cart-line" key={idx}>
+                  <div className="info">
+                    <div className="n">{c.name}</div>
+                    <div className="mods">{deliveryMethod === "car" ? "Car" : "Bike"} delivery</div>
+                    <div className="p" style={{ cursor: "default", textDecoration: "none" }}>{fmt(c.price)}</div>
+                  </div>
+                  <button className="remove-btn" onClick={() => { setDeliveryArea(""); applyDeliveryLine(deliveryMethod, ""); }}>
+                    Remove
+                  </button>
+                </div>
+              );
+            }
             const { base, mods } = splitItem(c.name);
             const parts = mods ? mods.split(", ") : [];
             const choices = parts.filter((m) => !m.startsWith("+ "));
