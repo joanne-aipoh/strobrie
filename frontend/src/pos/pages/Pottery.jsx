@@ -201,7 +201,7 @@ export default function PotteryAdmin() {
         date: w.date,
         time_slot: w.time,
         session_type: w.session_type,
-        seats: w.session_type === "public" ? Number(w.seats) || 1 : 1,
+        seats: Number(w.seats) || 1,
         customer_name: w.name.trim(),
         customer_phone: w.phone.trim(),
         amount: Number(w.amount) || 0,
@@ -374,18 +374,17 @@ export default function PotteryAdmin() {
                   <option value="private">Private (whole slot)</option>
                 </select>
               </div>
-              {walkin.session_type === "public" && (
-                <div className="form-field">
-                  <label>People</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="6"
-                    value={walkin.seats}
-                    onChange={(e) => setWalkin((w) => ({ ...w, seats: e.target.value, amount: String(suggestAmount(w.session_type, e.target.value, w.glaze)) }))}
-                  />
-                </div>
-              )}
+              <div className="form-field">
+                <label>People</label>
+                <select
+                  value={walkin.seats}
+                  onChange={(e) => setWalkin((w) => ({ ...w, seats: e.target.value, amount: String(suggestAmount(w.session_type, e.target.value, w.glaze)) }))}
+                >
+                  {Array.from({ length: walkin.session_type === "private" ? 10 : 6 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>{n} {n === 1 ? "person" : "people"}</option>
+                  ))}
+                </select>
+              </div>
               <div className="form-field">
                 <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
                   <input
@@ -426,7 +425,7 @@ export default function PotteryAdmin() {
                 <div key={b.id} style={{ marginTop: 4 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     <span style={{ fontSize: 13, color: "var(--ink-soft)" }}>
-                      {b.customer_name} — {b.session_type === "private" ? "private" : `${b.seats} ${b.seats === 1 ? "person" : "people"}`}
+                      {b.customer_name} — {b.session_type === "private" ? `private${b.seats > 1 ? ` · ${b.seats} people` : ""}` : `${b.seats} ${b.seats === 1 ? "person" : "people"}`}
                       {b.customer_phone ? ` · ${b.customer_phone}` : ""}
                       {b.glaze ? (
                         <span style={{ marginLeft: 6, background: "#fff2e0", color: "#8a5428", fontWeight: 700, fontSize: 11, padding: "2px 7px", borderRadius: 999 }}>

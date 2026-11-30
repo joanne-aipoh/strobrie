@@ -136,7 +136,9 @@ class WalkinBookingCreate(BaseModel):
     date: date
     time_slot: str
     session_type: Literal["public", "private"]
-    seats: int = Field(default=1, ge=1, le=6)
+    # Public is capacity-checked to 6 in the router; a private booking takes
+    # the whole slot so its seat count is just the recorded group size.
+    seats: int = Field(default=1, ge=1, le=12)
     customer_name: str = Field(min_length=1, max_length=120)
     customer_phone: str = Field(default="", max_length=30)
     amount: int = Field(ge=0)

@@ -373,7 +373,7 @@ def add_walkin_booking(payload: pottery_schemas.WalkinBookingCreate, db: Session
         date=payload.date,
         time_slot=payload.time_slot,
         session_type=payload.session_type,
-        seats=payload.seats if payload.session_type == "public" else 1,
+        seats=payload.seats,  # public: capacity-checked above; private: recorded group size
         customer_name=payload.customer_name,
         customer_email="",
         customer_phone=payload.customer_phone,
