@@ -454,6 +454,12 @@ export default function Sell() {
       : orderType === "delivery"
         ? (customTable.trim() || (deliveryMethod === "pickup" ? "Pick up" : deliveryArea ? `Delivery – ${deliveryArea}` : ""))
         : customTable.trim();
+  // The name shown on the bill — blank out the auto "Delivery – area" / "Pick up"
+  // label (the delivery already shows as a line item), keep a real typed name.
+  const billName = (() => {
+    const n = activeTab ? activeTab.label : customTable.trim();
+    return /^Delivery\b/i.test(n) || n === "Pick up" ? "" : n;
+  })();
   // Tables with an open ticket are occupied — hide them from the dropdown so a
   // new order can't be started on a table that's already in use. "Outside" is an
   // area that can hold several orders at once, so it's never treated as occupied.
@@ -721,10 +727,9 @@ export default function Sell() {
         text(CAFE.address, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 13 * s });
         text(CAFE.phones, { font: `${10.5 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
         dash();
-        const nm = activeTab ? activeTab.label : customTable.trim();
         const now = new Date();
         const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + " · " + now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
-        if (nm) text(nm, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 15 * s });
+        if (billName) text(billName, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 15 * s });
         text(dateStr, { font: `${11.5 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s });
         y += 4 * s;
         deliveryLast(cart).forEach((c) => {
@@ -1641,9 +1646,7 @@ export default function Sell() {
               </div>
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "14px 0 10px" }} />
               <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a6f5e", marginBottom: 10 }}>
-                {(activeTab ? activeTab.label : customTable.trim()) && (
-                  <div style={{ marginBottom: 2 }}>{activeTab ? activeTab.label : customTable.trim()}</div>
-                )}
+                {billName && <div style={{ marginBottom: 2 }}>{billName}</div>}
                 <div>
                   {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                   {" · "}
