@@ -767,13 +767,13 @@ export default function Sell() {
             text("by Joanne", { font: `italic ${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 18 * s });
           }
           text(CAFE.address, { font: `700 ${11 * s}px Georgia, serif`, color: "#5a463a", lh: 13 * s });
-          text(CAFE.phones, { font: `${11 * s}px Georgia, serif`, color: "#8a6f5e", lh: 13 * s });
-          // Date/time sits directly under the phone numbers, same size/font.
+          text(CAFE.phones, { font: `${11 * s}px Georgia, serif`, color: "#9a8778", lh: 13 * s });
+          // Date/time sits directly under the phone numbers, same size/font/colour.
           const now = new Date();
           const dateStr = now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + " · " + now.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
           y += 2 * s;
-          if (billName) text(billName, { font: `${11 * s}px Georgia, serif`, color: "#8a6f5e", lh: 14 * s });
-          text(dateStr, { font: `${11 * s}px Georgia, serif`, color: "#8a6f5e", lh: 12 * s });
+          if (billName) text(billName, { font: `${11 * s}px Georgia, serif`, color: "#9a8778", lh: 14 * s });
+          text(dateStr, { font: `${11 * s}px Georgia, serif`, color: "#9a8778", lh: 12 * s });
           // First divider: hug the date above, more space to the products below.
           dash(1 * s, 26 * s);
           deliveryLast(cart).forEach((c) => {
@@ -790,12 +790,11 @@ export default function Sell() {
             }
             y += 3 * s;
           });
-          dash();
+          dash(6 * s, 14 * s); // second divider — closer below so the Total band centers
           if (discount > 0) {
             row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
             row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
           }
-          y += 2 * s;
           const tBandTop = y, tBandH = 36 * s;
           roundRect(padX, tBandTop, W - 2 * padX, tBandH, 8 * s, PINK_BG);
           y += 24 * s;
@@ -804,8 +803,8 @@ export default function Sell() {
             ctx.font = `700 ${20 * s}px Georgia, serif`; ctx.textAlign = "left"; ctx.fillText("Total", padX + 12 * s, y);
             ctx.font = `700 ${20 * s}px ${SANS}`; ctx.textAlign = "right"; ctx.fillText(billMoney(finalTotal), W - padX - 12 * s, y);
           }
-          y += tBandH - 24 * s + 6 * s;
-          dash();
+          y += tBandH - 24 * s + 8 * s;
+          dash(); // third divider — 14*s below the band, matching the gap above
           // Force the break before "and" so the two lines are balanced.
           text("Kindly pay into the following account", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
           text("and please send evidence of payment.", { font: `${12 * s}px Georgia, serif`, color: "#5a463a", lh: 17 * s });
@@ -1738,8 +1737,8 @@ export default function Sell() {
               <div style={{ textAlign: "center" }}>
                 <img src="/strobrie-logo.png" alt="Strobrie by Joanne" width={105} height={92} style={{ width: 105, height: 92, objectFit: "contain", marginBottom: 4 }} />
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#5a463a", lineHeight: 1.4 }}>{CAFE.address}</div>
-                <div style={{ fontSize: 11, color: "#8a6f5e" }}>{CAFE.phones}</div>
-                <div style={{ fontSize: 11, color: "#8a6f5e", marginTop: 6 }}>
+                <div style={{ fontSize: 11, color: "#9a8778" }}>{CAFE.phones}</div>
+                <div style={{ fontSize: 11, color: "#9a8778", marginTop: 6 }}>
                   {billName && <div style={{ marginBottom: 2 }}>{billName}</div>}
                   <div>
                     {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
@@ -1786,7 +1785,7 @@ export default function Sell() {
                   </div>
                 </>
               )}
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, marginTop: 4, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "7px 12px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "7px 12px" }}>
                 <span>Total</span><span>{billMoney(finalTotal)}</span>
               </div>
 
