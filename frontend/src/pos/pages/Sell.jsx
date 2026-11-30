@@ -793,10 +793,11 @@ export default function Sell() {
             }
             y += 3 * s;
           });
-          dash(6 * s, 14 * s); // second divider — closer below so the Total band centers
+          dash(6 * s, 12 * s); // second divider
+          // Subtotal / Total / Tax group, in the receipt's order.
+          row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
           if (discount > 0) {
-            row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
-            row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 16 * s, rightFont: `${13 * s}px ${SANS}` });
+            row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
           }
           const tBandTop = y, tBandH = 36 * s;
           roundRect(padX, tBandTop, W - 2 * padX, tBandH, 8 * s, PINK_BG);
@@ -1787,15 +1788,13 @@ export default function Sell() {
               })}
 
               <div style={{ borderTop: "1.5px dashed #d8c3ac", margin: "10px 0" }} />
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e", marginBottom: 7 }}>
+                <span>Subtotal</span><span>{billMoney(subtotal)}</span>
+              </div>
               {discount > 0 && (
-                <>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e" }}>
-                    <span>Subtotal</span><span>{billMoney(subtotal)}</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#7a8a5e" }}>
-                    <span>Loyalty discount</span><span>−{billMoney(discount)}</span>
-                  </div>
-                </>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#7a8a5e", marginBottom: 7 }}>
+                  <span>Loyalty discount</span><span>−{billMoney(discount)}</span>
+                </div>
               )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, fontWeight: 700, background: "#fbe6dd", color: "#c23f68", borderRadius: 8, padding: "7px 12px" }}>
                 <span>Total</span><span>{billMoney(finalTotal)}</span>
