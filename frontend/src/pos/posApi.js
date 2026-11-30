@@ -73,6 +73,13 @@ export const posApi = {
     request(`/api/pos/space-requests/${id}/status`, { method: "POST", body: JSON.stringify({ status }) }),
   deleteSpaceRequest: (id) => request(`/api/pos/space-requests/${id}`, { method: "DELETE" }),
 
+  // space bookings ledger (confirmed events + money)
+  spaceBookings: () => request("/api/pos/space-bookings"),
+  addSpaceBooking: (data) => request("/api/pos/space-bookings", { method: "POST", body: JSON.stringify(data) }),
+  updateSpaceBooking: (id, data) =>
+    request(`/api/pos/space-bookings/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteSpaceBooking: (id) => request(`/api/pos/space-bookings/${id}`, { method: "DELETE" }),
+
   // pottery self-booking
   potteryOverview: () => request("/api/pos/pottery/overview"),
   potteryBookings: () => request("/api/pos/pottery/bookings"),

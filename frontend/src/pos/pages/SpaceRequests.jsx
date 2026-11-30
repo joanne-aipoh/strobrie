@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { posApi } from "../posApi.js";
+import SpaceBookings from "./SpaceBookings.jsx";
 
 function titleize(s) {
   return (s || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -17,7 +18,16 @@ const STAGES = [
   { key: "declined", label: "Declined", bg: "#f7dede", color: "#9c2626" },
 ];
 
-export default function SpaceRequests() {
+export default function SpaceRentals() {
+  return (
+    <>
+      <SpaceBookings />
+      <SpaceInquiries />
+    </>
+  );
+}
+
+function SpaceInquiries() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
 
