@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { posApi } from "../posApi.js";
 
 const SPACES = ["Front lawn", "Indoor space", "Green Patio", "Other"];
+// Standard hire fees — auto-filled when a space is picked (still editable).
+const SPACE_FEES = { "Green Patio": 150000, "Front lawn": 200000, "Indoor space": 350000 };
 const HFIA = [
   { key: "na", label: "—" },
   { key: "pending", label: "HFIA: pending" },
@@ -57,7 +59,7 @@ function timeRange(a, b) {
 const BLANK = {
   date: "", client_name: "", phone: "", event_type: "", space: "Front lawn",
   hfia_approved: "na", guest_count: "", start_time: "", end_time: "",
-  space_fee: "", deposit_paid: "", status: "inquired", notes: "",
+  space_fee: "200000", deposit_paid: "", status: "inquired", notes: "",
 };
 
 function toForm(r) {
@@ -256,7 +258,7 @@ export default function SpaceBookings() {
             <div><label style={label}>Event type</label><input value={form.event_type} onChange={set("event_type")} style={field} placeholder="Wedding, Pop up…" /></div>
             <div>
               <label style={label}>Space</label>
-              <select value={form.space} onChange={set("space")} style={field}>{SPACES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+              <select value={form.space} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, space: v, space_fee: SPACE_FEES[v] != null ? String(SPACE_FEES[v]) : f.space_fee })); }} style={field}>{SPACES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
             </div>
             {form.space === "Other" && (
               <div><label style={label}>Space name</label><input value={form.spaceOther || ""} onChange={set("spaceOther")} style={field} placeholder="Which space?" /></div>
