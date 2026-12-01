@@ -12,14 +12,18 @@ const HFIA_BADGE = {
   approved: { bg: "#dff0e0", color: "#1e7d34", label: "HFIA ✓" },
 };
 const STATUS_TINT = {
-  paid: { bg: "#dff0e0", color: "#1e7d34" },
-  pending: { bg: "#fde4d0", color: "#b3500a" },
-  free: { bg: "#e4e7ec", color: "#566072" },
+  inquired: { bg: "#e9edf2", color: "#566072" },     // slate — just an enquiry
+  invoice_sent: { bg: "#fdecd0", color: "#9a6612" }, // amber — invoice out, awaiting
+  deposited: { bg: "#d9e8fb", color: "#1d5fa8" },    // blue — part paid
+  paid: { bg: "#dff0e0", color: "#1e7d34" },         // green — paid in full
+  free: { bg: "#ece2fb", color: "#6b43b8" },         // purple — free event
 };
 const STATUS_OPTS = [
-  { key: "pending", label: "Pending" },
+  { key: "inquired", label: "Inquired" },
+  { key: "invoice_sent", label: "Invoice Sent" },
+  { key: "deposited", label: "Deposited" },
   { key: "paid", label: "Paid" },
-  { key: "free", label: "No payment" },
+  { key: "free", label: "Free Event" },
 ];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -53,7 +57,7 @@ function timeRange(a, b) {
 const BLANK = {
   date: "", client_name: "", phone: "", event_type: "", space: "Front lawn",
   hfia_approved: "na", guest_count: "", start_time: "", end_time: "",
-  space_fee: "", deposit_paid: "", status: "pending", notes: "",
+  space_fee: "", deposit_paid: "", status: "inquired", notes: "",
 };
 
 function toForm(r) {
@@ -70,7 +74,7 @@ function toForm(r) {
     end_time: r.end_time || "",
     space_fee: r.space_fee ?? "",
     deposit_paid: r.deposit_paid ?? "",
-    status: r.status || "pending",
+    status: r.status || "inquired",
     notes: r.notes || "",
   };
 }
@@ -325,7 +329,7 @@ export default function SpaceBookings() {
                 >
                   <div style={{ fontSize: 12, fontWeight: isToday ? 800 : 600, color: isToday ? "var(--rust-dark)" : "var(--ink)" }}>{d.getDate()}</div>
                   {inMonth && dayRows.slice(0, 2).map((r) => {
-                    const t = STATUS_TINT[r.status] || STATUS_TINT.pending;
+                    const t = STATUS_TINT[r.status] || STATUS_TINT.inquired;
                     return (
                       <div key={r.id} style={{ background: t.bg, color: t.color, borderRadius: 4, padding: "1px 4px", fontSize: 10.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {r.event_type || r.client_name || r.space || "Booking"}
@@ -418,7 +422,7 @@ function SectionLabel({ children }) {
 }
 
 function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId, onRemove }) {
-  const tint = STATUS_TINT[r.status] || STATUS_TINT.pending;
+  const tint = STATUS_TINT[r.status] || STATUS_TINT.inquired;
   const hfia = HFIA_BADGE[r.hfia_approved];
   return (
     <div className="panel" style={{ background: "var(--cream-2)", boxShadow: "none", marginBottom: 10, opacity: past ? 0.72 : 1 }}>
