@@ -82,6 +82,8 @@ export default function PotteryAdmin() {
   const [showWalkin, setShowWalkin] = useState(false);
   const [walkin, setWalkin] = useState({ date: "", time: "", session_type: "public", seats: 1, name: "", phone: "", email: "", amount: "", fromRequestId: null, requestNote: "" });
   const walkinRef = useRef(null);
+  const [showPots, setShowPots] = useState(false);
+  const [notifying, setNotifying] = useState(null); // booking id being emailed
 
   function load() {
     return Promise.all([posApi.potteryOverview(), posApi.potteryBookings(), posApi.potteryRequests(), posApi.potteryCourses()])
@@ -238,6 +240,20 @@ export default function PotteryAdmin() {
     }
   }
 
+  async function notifyReady(b) {
+    if (notifying) return;
+    setNotifying(b.id);
+    setError("");
+    try {
+      await posApi.potteryNotifyReady(b.id);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setNotifying(null);
+    }
+  }
+
   async function delBooking(id) {
     try {
       await posApi.deletePotteryBooking(id);
@@ -307,6 +323,12 @@ export default function PotteryAdmin() {
       g.bookings.push(b);
     });
   const totalBooked = bookingGroups.reduce((n, g) => n + g.bookings.length, 0);
+
+  // Past sessions with an email — candidates to notify "pots ready to collect".
+  const pastPots = [...bookings]
+    .filter((b) => b.date < todayStr && (b.customer_email || "").trim())
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const pendingPots = pastPots.filter((b) => !b.pots_ready_at).length;
 
   // Monthly report across ALL paid bookings (grouped by session month).
   const monthly = {};
@@ -511,6 +533,44 @@ export default function PotteryAdmin() {
           ))
         )}
       </div>
+
+      {pastPots.length > 0 && (
+        <div className="panel">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <h3 style={{ margin: 0 }}>Pots ready to notify {pendingPots > 0 && <span className="reason-tag">{pendingPots} to email</span>}</h3>
+            <button className="link-btn" onClick={() => setShowPots((v) => !v)}>{showPots ? "Hide" : "Show"}</button>
+          </div>
+          {showPots && (
+            <div style={{ marginTop: 8 }}>
+              <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 8 }}>
+                Past sessions with an email on file. Tap <strong>Email: pots ready</strong> to let the customer know their pieces are ready to collect.
+              </div>
+              {pastPots.map((b) => (
+                <div key={b.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+                  <div style={{ fontSize: 13 }}>
+                    <strong>{b.customer_name}</strong>
+                    <span style={{ color: "var(--ink-soft)" }}>
+                      {" · "}{dateLabel(b.date)}
+                      {b.glaze ? " · 🎨 glaze" : ""}
+                    </span>
+                    <div style={{ fontSize: 12, color: "var(--ink-soft)" }}>{b.customer_email}</div>
+                  </div>
+                  {b.pots_ready_at ? (
+                    <span style={{ fontSize: 12.5, color: "var(--rust-dark)", whiteSpace: "nowrap" }}>
+                      ✓ Emailed {new Date(b.pots_ready_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{" "}
+                      <button className="link-btn" disabled={notifying === b.id} style={{ fontSize: 12 }} onClick={() => notifyReady(b)}>resend</button>
+                    </span>
+                  ) : (
+                    <button className="log-btn" disabled={notifying === b.id} style={{ whiteSpace: "nowrap" }} onClick={() => notifyReady(b)}>
+                      {notifying === b.id ? "Sending…" : "✉️ Email: pots ready"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="panel">
         <h3>Monthly report</h3>

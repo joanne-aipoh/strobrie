@@ -52,6 +52,7 @@ class BookingOut(BaseModel):
     glaze: bool = False
     paid: bool
     created_at: datetime
+    pots_ready_at: datetime | None = None
 
 
 # --- courses (multi-week) --------------------------------------------------

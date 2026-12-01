@@ -24,6 +24,8 @@ class PotteryBooking(Base):
     paid: Mapped[bool] = mapped_column(Boolean, default=False)
     payment_reference: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when staff email the customer that their pots are ready to collect.
+    pots_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PotteryCourse(Base):

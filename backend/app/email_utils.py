@@ -231,6 +231,21 @@ def send_pottery_confirmation(name, email, booking_date, time_slot, session_type
     return _send(email, "Your Strobriē pottery session is booked", html, "pottery confirmation")
 
 
+def send_pottery_ready(name, email) -> bool:
+    """Let a customer know their fired pots are ready to collect."""
+    first = name.split(" ")[0] if name else "there"
+    html = f"""
+    <div style="font-family:Arial,Helvetica,sans-serif;color:#2b1d22;max-width:520px">
+      <h2 style="color:#b5713e">Your pottery is ready to collect 🏺</h2>
+      <p>Hi {first}, good news — your pieces are out of the kiln and ready for pick-up at Strobriē.</p>
+      <p>Pop by any time we're open to collect them. We're at <strong>HFIA Garden, Off Tafawa Balewa Way, Garki, Abuja</strong>.</p>
+      <p style="color:#6b5763">Reply to this email or call us if you'd like to arrange a time.</p>
+      <p style="color:#6b5763;font-size:12.5px">See you soon,<br/>Strobriē By Joanne</p>
+    </div>
+    """
+    return _send(email, "Your Strobriē pottery is ready to collect 🏺", html, "pottery ready")
+
+
 def send_pottery_reschedule(name, email, old_date, old_slot, new_date, new_slot, session_type, seats) -> bool:
     """Let a customer know their pottery session has been moved to a new time."""
     def _when(d):

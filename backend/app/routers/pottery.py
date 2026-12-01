@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -455,6 +455,21 @@ def delete_booking(booking_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Booking not found")
     db.delete(b)
     db.commit()
+
+
+@admin_router.post("/bookings/{booking_id}/notify-ready", response_model=pottery_schemas.BookingOut)
+def notify_pots_ready(booking_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Email the customer that their pots are ready to collect, and record when."""
+    b = db.get(pottery_models.PotteryBooking, booking_id)
+    if b is None:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if not (b.customer_email or "").strip():
+        raise HTTPException(status_code=400, detail="This booking has no email address.")
+    background_tasks.add_task(email_utils.send_pottery_ready, b.customer_name, b.customer_email)
+    b.pots_ready_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(b)
+    return b
 
 
 @admin_router.delete("/requests/{req_id}", status_code=204)

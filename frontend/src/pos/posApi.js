@@ -92,6 +92,7 @@ export const posApi = {
   reschedulePotteryBooking: (id, data) =>
     request(`/api/pos/pottery/bookings/${id}/reschedule`, { method: "PATCH", body: JSON.stringify(data) }),
   deletePotteryRequest: (id) => request(`/api/pos/pottery/requests/${id}`, { method: "DELETE" }),
+  potteryNotifyReady: (id) => request(`/api/pos/pottery/bookings/${id}/notify-ready`, { method: "POST" }),
 
   uploadEventImage: (eventId, file) => {
     const form = new FormData();
