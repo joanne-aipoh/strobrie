@@ -38,5 +38,10 @@ class SpaceBookingOut(SpaceBookingBase):
     @classmethod
     def from_model(cls, m) -> "SpaceBookingOut":
         out = cls.model_validate(m)
-        out.balance_due = max((m.space_fee or 0) - (m.deposit_paid or 0), 0)
+        # Paid in full or a free event → nothing outstanding, regardless of the
+        # deposit figure recorded. Otherwise it's fee minus whatever's paid.
+        if m.status in ("paid", "free"):
+            out.balance_due = 0
+        else:
+            out.balance_due = max((m.space_fee or 0) - (m.deposit_paid or 0), 0)
         return out

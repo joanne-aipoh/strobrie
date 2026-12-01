@@ -123,7 +123,8 @@ export default function SpaceBookings() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const fee = Number(form.space_fee || 0);
   const dep = Number(form.deposit_paid || 0);
-  const formBalance = Math.max(fee - dep, 0);
+  // Paid / Free → settled; otherwise fee minus deposit.
+  const formBalance = form.status === "paid" || form.status === "free" ? 0 : Math.max(fee - dep, 0);
 
   const byDate = useMemo(() => {
     const m = {};
