@@ -70,7 +70,7 @@ const VAT_RATE = 7.5; // Nigerian VAT, already included in menu prices.
 const ORDER_TYPE_LABEL = { dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" };
 // The café's seats/tables, picked from a dropdown to name an order or tab.
 // "Custom" lets staff type anything (a walk-in, a customer's name, takeaway).
-const TABLES = ["Black Table", "Wood Table - Short", "Lovers Corner", "Rustic Table", "Reading Nook", "Blue sofa", "Outside"];
+const TABLES = ["Black Table", "Wood Table - Short", "Wood Table", "Lovers Corner", "Rustic Table", "Reading Nook", "Blue sofa", "Long Sofa", "Outside"];
 const CUSTOM = "__custom__";
 
 // Remember which saved tickets had loyalty skipped, so the loyalty box doesn't
