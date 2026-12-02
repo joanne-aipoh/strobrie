@@ -13,6 +13,8 @@ router = APIRouter(prefix="/api/pos/sales", tags=["pos-sales"])
 # ₦1 off — points are just money, tracked as whole naira.
 NAIRA_PER_POINT_EARNED = 200
 NAIRA_PER_POINT_REDEEM = 1
+# Delivery is outsourced (not café revenue), so it doesn't earn loyalty points.
+DELIVERY_CATEGORY = "Delivery"
 
 
 @router.get("", response_model=list[pos_schemas.SaleOut])
@@ -41,13 +43,15 @@ def build_sale(
     what was moved, carried onto the sale so a void can put it back.
     """
     subtotal = sum(line.price * line.qty for line in items)
+    delivery_amount = sum(line.price * line.qty for line in items if (line.category or "") == DELIVERY_CATEGORY)
     discount = 0
     points_redeemed = 0
     if customer is not None:
         points_redeemed = max(0, min(redeem_points, customer.points))
         discount = min(points_redeemed * NAIRA_PER_POINT_REDEEM, subtotal)
     total = subtotal - discount
-    points_earned = total // NAIRA_PER_POINT_EARNED
+    # Earn on the eligible spend only — delivery is excluded (outsourced).
+    points_earned = max(0, (subtotal - delivery_amount) - discount) // NAIRA_PER_POINT_EARNED
 
     sale = pos_models.Sale(
         staff_id=staff.id,

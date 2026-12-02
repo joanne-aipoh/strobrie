@@ -157,7 +157,9 @@ export default function Customers() {
                   <td style={{ whiteSpace: "nowrap" }}>
                     {deletingId === c.id ? (
                       <>
-                        <span style={{ fontSize: 12, color: "var(--rust-dark)" }}>Delete? </span>
+                        <span style={{ fontSize: 12, color: "var(--rust-dark)", fontWeight: c.points > 0 ? 700 : 400 }}>
+                          {c.points > 0 ? `Delete & lose ${c.points} pts? ` : "Delete? "}
+                        </span>
                         <button className="link-btn" style={{ color: "var(--rust-dark)" }} onClick={() => deleteCustomer(c.id)}>
                           Yes
                         </button>{" "}

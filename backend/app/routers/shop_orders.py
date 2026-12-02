@@ -313,7 +313,8 @@ def _build_order(payload: shop_schemas.OrderCreate, db: Session) -> shop_models.
 
     discount = min(points_redeemed * NAIRA_PER_POINT_REDEEM, subtotal)
     total = subtotal - discount + delivery_fee
-    points_earned = (total // NAIRA_PER_POINT_EARNED) if loyalty_customer else 0
+    # Earn on the food spend only — delivery is outsourced, so it's excluded.
+    points_earned = (max(0, subtotal - discount) // NAIRA_PER_POINT_EARNED) if loyalty_customer else 0
 
     order = shop_models.Order(
         customer_name=payload.customer_name,
