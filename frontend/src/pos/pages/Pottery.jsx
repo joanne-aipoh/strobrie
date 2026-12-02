@@ -6,6 +6,14 @@ function fmt(n) {
   return "₦" + Math.round(n).toLocaleString();
 }
 
+// What the pottery teacher is owed per head, by session price tier:
+// public (₦15k) → ₦6k, private (₦20k) → ₦9k. No-shows pay nothing.
+const TEACHER_RATE = { public: 6000, private: 9000 };
+function teacherCut(b) {
+  if (b.attendance === "no_show") return 0;
+  return (TEACHER_RATE[b.session_type] || 0) * (b.seats || 1);
+}
+
 // Best-effort read a request's free-text preference into structured fields
 // (date / time / group size / glaze) so "Book this" can prefill the form.
 // Anything it can't parse is left blank for staff to fill.
@@ -84,6 +92,8 @@ export default function PotteryAdmin() {
   const walkinRef = useRef(null);
   const [showPots, setShowPots] = useState(false);
   const [notifying, setNotifying] = useState(null); // booking id being emailed
+  const [payoutMonth, setPayoutMonth] = useState(""); // YYYY-MM for the teacher payout view
+  const [marking, setMarking] = useState(null); // booking id whose attendance is updating
 
   function load() {
     return Promise.all([posApi.potteryOverview(), posApi.potteryBookings(), posApi.potteryRequests(), posApi.potteryCourses()])
@@ -240,6 +250,21 @@ export default function PotteryAdmin() {
     }
   }
 
+  async function markAttendance(b, value) {
+    if (marking) return;
+    const next = b.attendance === value ? null : value; // tap again to clear
+    setMarking(b.id);
+    setError("");
+    try {
+      await posApi.potterySetAttendance(b.id, next);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setMarking(null);
+    }
+  }
+
   async function notifyReady(b) {
     if (notifying) return;
     setNotifying(b.id);
@@ -335,19 +360,28 @@ export default function PotteryAdmin() {
   bookings.forEach((b) => {
     const key = (b.date || "").slice(0, 7);
     if (!key) return;
-    const m = monthly[key] || (monthly[key] = { month: key, count: 0, guests: 0, revenue: 0, pub: 0, priv: 0 });
+    const m = monthly[key] || (monthly[key] = { month: key, count: 0, guests: 0, revenue: 0, pub: 0, priv: 0, teacher: 0 });
     m.count += 1;
     m.guests += b.seats || 0;
     m.revenue += b.amount || 0;
+    m.teacher += teacherCut(b);
     if (b.session_type === "private") m.priv += 1;
     else m.pub += 1;
   });
   const months = Object.values(monthly).sort((a, b) => b.month.localeCompare(a.month));
   const reportTotal = months.reduce(
-    (t, m) => ({ count: t.count + m.count, guests: t.guests + m.guests, revenue: t.revenue + m.revenue }),
-    { count: 0, guests: 0, revenue: 0 },
+    (t, m) => ({ count: t.count + m.count, guests: t.guests + m.guests, revenue: t.revenue + m.revenue, teacher: t.teacher + m.teacher }),
+    { count: 0, guests: 0, revenue: 0, teacher: 0 },
   );
   const todayKey = new Date().toLocaleDateString("en-CA").slice(0, 7);
+
+  // Teacher payout — the selected month's sessions and what's owed.
+  const activeMonth = payoutMonth || months[0]?.month || todayKey;
+  const monthBookings = [...bookings]
+    .filter((b) => (b.date || "").slice(0, 7) === activeMonth)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const monthOwed = monthBookings.reduce((n, b) => n + teacherCut(b), 0);
+  const monthNoShows = monthBookings.filter((b) => b.attendance === "no_show").length;
 
   return (
     <>
@@ -573,6 +607,68 @@ export default function PotteryAdmin() {
       )}
 
       <div className="panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0 }}>Teacher payout</h3>
+          {months.length > 0 && (
+            <select value={activeMonth} onChange={(e) => setPayoutMonth(e.target.value)} style={{ padding: "4px 8px", borderRadius: 8, fontSize: 13 }}>
+              {months.map((m) => (
+                <option key={m.month} value={m.month}>{monthLabel(m.month)}</option>
+              ))}
+            </select>
+          )}
+        </div>
+        {monthBookings.length === 0 ? (
+          <div className="empty-note">No sessions this month.</div>
+        ) : (
+          <>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10, margin: "8px 0 4px" }}>
+              <span style={{ fontSize: 26, fontWeight: 800, color: "var(--rust-dark)" }}>{fmt(monthOwed)}</span>
+              <span style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>owed to the teacher{monthNoShows > 0 ? ` · ${monthNoShows} no-show${monthNoShows === 1 ? "" : "s"} excluded` : ""}</span>
+            </div>
+            <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 8 }}>
+              Public ₦{TEACHER_RATE.public.toLocaleString()} / Private ₦{TEACHER_RATE.private.toLocaleString()} per person. Mark no-shows so they're left out.
+            </div>
+            {monthBookings.map((b) => {
+              const cut = teacherCut(b);
+              const noShow = b.attendance === "no_show";
+              return (
+                <div key={b.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "7px 0", borderBottom: "1px solid var(--line)", opacity: noShow ? 0.6 : 1 }}>
+                  <div style={{ fontSize: 13 }}>
+                    <strong style={noShow ? { textDecoration: "line-through" } : undefined}>{b.customer_name}</strong>
+                    <span style={{ color: "var(--ink-soft)" }}>
+                      {" · "}{dateLabel(b.date)}{" · "}
+                      {b.session_type === "private" ? "private" : "public"} · {b.seats} {b.seats === 1 ? "person" : "people"}
+                    </span>
+                    <div style={{ fontSize: 12, color: noShow ? "var(--ink-soft)" : "var(--rust-dark)", fontWeight: 600 }}>
+                      {noShow ? "No-show — ₦0" : `Teacher: ${fmt(cut)}`}
+                    </div>
+                  </div>
+                  <span style={{ display: "flex", gap: 6, whiteSpace: "nowrap" }}>
+                    <button
+                      className="link-btn"
+                      disabled={marking === b.id}
+                      style={{ fontWeight: b.attendance === "show" ? 700 : 400, color: b.attendance === "show" ? "#1e7d34" : "var(--ink-soft)" }}
+                      onClick={() => markAttendance(b, "show")}
+                    >
+                      ✓ Showed
+                    </button>
+                    <button
+                      className="link-btn"
+                      disabled={marking === b.id}
+                      style={{ fontWeight: noShow ? 700 : 400, color: noShow ? "var(--danger)" : "var(--ink-soft)" }}
+                      onClick={() => markAttendance(b, "no_show")}
+                    >
+                      ✗ No-show
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      <div className="panel">
         <h3>Monthly report</h3>
         {months.length === 0 ? (
           <div className="empty-note">No bookings yet.</div>
@@ -584,6 +680,7 @@ export default function PotteryAdmin() {
                   <th style={{ padding: "6px 8px", borderBottom: "1px solid var(--line)" }}>Month</th>
                   <th style={{ padding: "6px 8px", borderBottom: "1px solid var(--line)", textAlign: "center" }}>Guests</th>
                   <th style={{ padding: "6px 8px", borderBottom: "1px solid var(--line)", textAlign: "right" }}>Revenue</th>
+                  <th style={{ padding: "6px 8px", borderBottom: "1px solid var(--line)", textAlign: "right" }}>Teacher</th>
                 </tr>
               </thead>
               <tbody>
@@ -595,12 +692,14 @@ export default function PotteryAdmin() {
                     </td>
                     <td style={{ padding: "7px 8px", borderBottom: "1px solid var(--line)", textAlign: "center" }}>{m.guests}</td>
                     <td style={{ padding: "7px 8px", borderBottom: "1px solid var(--line)", textAlign: "right", fontWeight: 600 }}>{fmt(m.revenue)}</td>
+                    <td style={{ padding: "7px 8px", borderBottom: "1px solid var(--line)", textAlign: "right", color: "var(--rust-dark)" }}>{fmt(m.teacher)}</td>
                   </tr>
                 ))}
                 <tr style={{ fontWeight: 700 }}>
                   <td style={{ padding: "8px" }}>Total</td>
                   <td style={{ padding: "8px", textAlign: "center" }}>{reportTotal.guests}</td>
                   <td style={{ padding: "8px", textAlign: "right" }}>{fmt(reportTotal.revenue)}</td>
+                  <td style={{ padding: "8px", textAlign: "right", color: "var(--rust-dark)" }}>{fmt(reportTotal.teacher)}</td>
                 </tr>
               </tbody>
             </table>

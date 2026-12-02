@@ -53,6 +53,7 @@ class BookingOut(BaseModel):
     paid: bool
     created_at: datetime
     pots_ready_at: datetime | None = None
+    attendance: str | None = None
 
 
 # --- courses (multi-week) --------------------------------------------------
@@ -129,6 +130,10 @@ class RescheduleRequest(BaseModel):
 
     date: date
     time_slot: str
+
+
+class AttendanceUpdate(BaseModel):
+    attendance: Literal["show", "no_show"] | None = None
 
 
 class WalkinBookingCreate(BaseModel):

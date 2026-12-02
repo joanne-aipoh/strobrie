@@ -457,6 +457,18 @@ def delete_booking(booking_id: int, db: Session = Depends(get_db)):
     db.commit()
 
 
+@admin_router.patch("/bookings/{booking_id}/attendance", response_model=pottery_schemas.BookingOut)
+def set_attendance(booking_id: int, payload: pottery_schemas.AttendanceUpdate, db: Session = Depends(get_db)):
+    """Mark a session as show / no_show (or clear it). No-shows are left out of the teacher payout."""
+    b = db.get(pottery_models.PotteryBooking, booking_id)
+    if b is None:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    b.attendance = payload.attendance
+    db.commit()
+    db.refresh(b)
+    return b
+
+
 @admin_router.post("/bookings/{booking_id}/notify-ready", response_model=pottery_schemas.BookingOut)
 def notify_pots_ready(booking_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """Email the customer that their pots are ready to collect, and record when."""

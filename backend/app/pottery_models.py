@@ -26,6 +26,9 @@ class PotteryBooking(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Set when staff email the customer that their pots are ready to collect.
     pots_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Attendance: null (unmarked) | "show" | "no_show". No-shows are excluded
+    # from the teacher payout (no class was delivered).
+    attendance: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
 
 class PotteryCourse(Base):
