@@ -1742,11 +1742,9 @@ export default function Sell() {
           {chargeStatus === "submitting" ? "Charging…" : `Charge ${fmt(finalTotal)}`}
         </button>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
-          {activeTab && (
-            <button className="mini-btn" onClick={openSplit}>
-              Split tickets
-            </button>
-          )}
+          <button className="mini-btn" disabled={!activeTab} onClick={openSplit}>
+            Split Ticket
+          </button>
           <button className="mini-btn" disabled={cart.length === 0} onClick={() => setShowBill(true)}>
             Show Bill
           </button>
