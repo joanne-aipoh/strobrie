@@ -417,6 +417,13 @@ export default function Sell() {
 
   const [chargeStatus, setChargeStatus] = useState("idle");
   const [chargeError, setChargeError] = useState("");
+  // Split-the-bill (pay by item): the tab being split, which item ids are
+  // checked for the current payer, and that payer's payment method.
+  const [splitTab, setSplitTab] = useState(null);
+  const [splitChecked, setSplitChecked] = useState(() => new Set());
+  const [splitMethod, setSplitMethod] = useState(PAYMENT_METHODS[0]);
+  const [splitBusy, setSplitBusy] = useState(false);
+  const [splitError, setSplitError] = useState("");
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
   const [savedFlash, setSavedFlash] = useState(""); // brief "saved" note beside the heading
@@ -968,6 +975,77 @@ export default function Sell() {
     setOrderNote("");
     setSavedFlash("");
     detachCustomer();
+  }
+
+  // --- Split the bill (pay by item) ---------------------------------------
+  async function openSplit() {
+    if (!activeTab) return;
+    setSplitError("");
+    let fresh = activeTab;
+    try {
+      const tabs = await posApi.listTabs();
+      setOpenTabs(tabs);
+      fresh = tabs.find((t) => t.id === activeTab.id) || activeTab;
+    } catch {
+      /* fall back to the loaded tab */
+    }
+    setSplitChecked(new Set());
+    setSplitMethod(PAYMENT_METHODS[0]);
+    setSplitTab(fresh);
+  }
+
+  function toggleSplitItem(id) {
+    setSplitChecked((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  async function chargeSplit() {
+    if (!splitTab || splitChecked.size === 0 || splitBusy) return;
+    setSplitBusy(true);
+    setSplitError("");
+    const ids = [...splitChecked];
+    const paidItems = splitTab.items.filter((i) => splitChecked.has(i.id));
+    try {
+      const sale = await posApi.settleTabPartial(splitTab.id, {
+        staff_id: currentStaff.id,
+        payment_method: splitMethod,
+        pay_item_ids: ids,
+      });
+      printReceipt({
+        items: paidItems.map((i) => ({ name: i.name, category: i.category, qty: i.qty, price: i.price })),
+        subtotal: sale.subtotal,
+        discount: sale.discount,
+        total: sale.total,
+        paymentMethod: sale.payment_method,
+        staffName: currentStaff.name,
+        customerName: null,
+        pointsEarned: sale.points_earned,
+        timestamp: sale.timestamp,
+        orderType: "dine_in",
+        note: "",
+        orderName: `${splitTab.label} (split)`,
+      });
+      const tabs = await posApi.listTabs();
+      setOpenTabs(tabs);
+      const stillOpen = tabs.find((t) => t.id === splitTab.id);
+      if (stillOpen && stillOpen.items.length > 0) {
+        setSplitTab(stillOpen);
+        setSplitChecked(new Set());
+      } else {
+        // Everything's paid — the tab is closed.
+        if (activeTab && activeTab.id === splitTab.id) clearOrder();
+        setSplitTab(null);
+        setSplitChecked(new Set());
+        showToast("Split complete — tab paid in full ✓");
+      }
+    } catch (e) {
+      setSplitError(e.message);
+    } finally {
+      setSplitBusy(false);
+    }
   }
 
   // "Change" after picking the wrong order type — it's starting over, so wipe
@@ -1667,6 +1745,11 @@ export default function Sell() {
         <button className="charge-btn" disabled={cart.length === 0 || !payMethod || chargeStatus === "submitting"} onClick={charge}>
           {chargeStatus === "submitting" ? "Charging…" : `Charge ${fmt(finalTotal)}`}
         </button>
+        {activeTab && (
+          <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} onClick={openSplit}>
+            Split bill — pay by item
+          </button>
+        )}
 
         <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={cart.length === 0} onClick={() => setShowBill(true)}>
           Show Bill
@@ -1734,6 +1817,49 @@ export default function Sell() {
           onCancel={() => setPendingApproval(null)}
         />
       )}
+      {splitTab && (() => {
+        const sel = splitTab.items.filter((i) => splitChecked.has(i.id));
+        const selTotal = sel.reduce((s, i) => s + i.price * i.qty, 0);
+        return (
+          <div onClick={() => !splitBusy && setSplitTab(null)} style={{ position: "fixed", inset: 0, background: "rgba(40,28,22,0.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto", zIndex: 1100 }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, margin: "auto 0", background: "var(--cream)", borderRadius: 14, padding: 18, boxShadow: "0 12px 40px rgba(0,0,0,0.3)" }}>
+              <h3 style={{ margin: "0 0 2px" }}>Split {splitTab.label}</h3>
+              <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 }}>
+                Tick this person's items, pick how they're paying, then charge. Repeat for the next person — the tab closes once everything's paid.
+              </div>
+              {splitTab.items.map((i) => {
+                const checked = splitChecked.has(i.id);
+                return (
+                  <label key={i.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 6px", borderBottom: "1px solid var(--line)", cursor: "pointer", background: checked ? "var(--cream-2)" : "transparent", borderRadius: 6 }}>
+                    <input type="checkbox" checked={checked} onChange={() => toggleSplitItem(i.id)} style={{ width: 18, height: 18 }} />
+                    <span style={{ flex: 1, fontSize: 14 }}>{i.qty > 1 ? `${i.qty}× ` : ""}{i.name}</span>
+                    <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>{fmt(i.price * i.qty)}</span>
+                  </label>
+                );
+              })}
+              <div style={{ display: "flex", justifyContent: "space-between", margin: "12px 2px 10px", fontSize: 16, fontWeight: 700 }}>
+                <span>This person pays</span>
+                <span>{fmt(selTotal)}</span>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+                {PAYMENT_METHODS.map((m) => (
+                  <button key={m} className="mini-btn" onClick={() => setSplitMethod(m)} style={{ flex: "1 1 30%", background: splitMethod === m ? "var(--rust)" : undefined, color: splitMethod === m ? "#fff" : undefined }}>
+                    {m}
+                  </button>
+                ))}
+              </div>
+              {splitError && <div className="error-text" style={{ marginBottom: 8 }}>{splitError}</div>}
+              <button className="charge-btn" disabled={splitChecked.size === 0 || splitBusy} onClick={chargeSplit}>
+                {splitBusy ? "Charging…" : `Charge ${fmt(selTotal)} · ${splitMethod}`}
+              </button>
+              <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={splitBusy} onClick={() => setSplitTab(null)}>
+                Done / close
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {showBill && (
         <div
           onClick={() => setShowBill(false)}

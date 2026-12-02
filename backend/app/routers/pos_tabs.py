@@ -140,6 +140,52 @@ def settle_tab(tab_id: int, payload: pos_schemas.TabSettle, db: Session = Depend
     return sale
 
 
+def _subtract_deductions(total: dict | None, part: dict | None) -> dict:
+    out = dict(total or {})
+    for k, v in (part or {}).items():
+        out[k] = out.get(k, 0) - v
+    return out
+
+
+@router.post("/{tab_id}/settle-partial", response_model=pos_schemas.SaleOut, status_code=201)
+def settle_tab_partial(tab_id: int, payload: pos_schemas.TabSplitSettle, db: Session = Depends(get_db)):
+    """Split-the-bill: pay for one person's checked items. Those items leave the
+    tab and become their own sale; the tab closes once it's empty."""
+    tab = _get_open_tab(db, tab_id)
+    staff = _get_staff(db, payload.staff_id)
+    customer = _get_customer(db, payload.customer_id)
+
+    ids = set(payload.pay_item_ids)
+    paid = [i for i in tab.items if i.id in ids]
+    if not paid:
+        raise HTTPException(status_code=400, detail="Select at least one item to pay for.")
+    remaining = [i for i in tab.items if i.id not in ids]
+
+    # Stock (if counted) was taken when the tab opened — don't move it again.
+    # Split the recorded deductions so each sale can restore its share on a void;
+    # the final payment takes whatever's left so nothing is lost to rounding.
+    part = pos_stock.ingredient_deductions(db, paid) if remaining else dict(tab.ingredient_deductions or {})
+
+    sale = build_sale(db, staff, customer, paid, payload.payment_method, payload.redeem_points, part)
+    db.flush()
+
+    for it in paid:
+        db.delete(it)
+
+    if remaining:
+        tab.ingredient_deductions = _subtract_deductions(tab.ingredient_deductions, part)
+        tab.updated_at = datetime.now(timezone.utc)
+    else:
+        tab.ingredient_deductions = {}
+        tab.status = "paid"
+        tab.closed_at = datetime.now(timezone.utc)
+        tab.sale_id = sale.id
+
+    db.commit()
+    db.refresh(sale)
+    return sale
+
+
 @router.post("/{tab_id}/cancel", response_model=pos_schemas.TabOut)
 def cancel_tab(tab_id: int, payload: pos_schemas.TabCancel, db: Session = Depends(get_db)):
     """Close a tab without taking money — a walkout, or one opened by mistake.

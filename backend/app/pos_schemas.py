@@ -208,6 +208,17 @@ class TabSettle(BaseModel):
     redeem_points: int = 0
 
 
+class TabSplitSettle(BaseModel):
+    """Pay for part of a tab — the checked items for one person. The paid items
+    come off the tab; it closes once nothing is left."""
+
+    staff_id: int
+    payment_method: PaymentMethod
+    pay_item_ids: list[int] = Field(min_length=1)
+    customer_id: int | None = None
+    redeem_points: int = 0
+
+
 class TabCancel(BaseModel):
     staff_id: int
 

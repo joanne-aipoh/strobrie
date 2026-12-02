@@ -50,6 +50,7 @@ export const posApi = {
   openTab: (data) => request("/api/pos/tabs", { method: "POST", body: JSON.stringify(data) }),
   updateTab: (id, data) => request(`/api/pos/tabs/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   settleTab: (id, data) => request(`/api/pos/tabs/${id}/settle`, { method: "POST", body: JSON.stringify(data) }),
+  settleTabPartial: (id, data) => request(`/api/pos/tabs/${id}/settle-partial`, { method: "POST", body: JSON.stringify(data) }),
   cancelTab: (id, staffId) =>
     request(`/api/pos/tabs/${id}/cancel`, { method: "POST", body: JSON.stringify({ staff_id: staffId }) }),
 
