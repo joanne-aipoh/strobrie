@@ -417,11 +417,11 @@ export default function Sell() {
 
   const [chargeStatus, setChargeStatus] = useState("idle");
   const [chargeError, setChargeError] = useState("");
-  // Split-the-bill (pay by item): the tab being split, which item ids are
-  // checked for the current payer, and that payer's payment method.
+  // Split-the-bill (by item): the tab being split, which item ids are checked
+  // to move onto a new ticket, and that new ticket's name.
   const [splitTab, setSplitTab] = useState(null);
   const [splitChecked, setSplitChecked] = useState(() => new Set());
-  const [splitMethod, setSplitMethod] = useState(PAYMENT_METHODS[0]);
+  const [splitLabel, setSplitLabel] = useState("");
   const [splitBusy, setSplitBusy] = useState(false);
   const [splitError, setSplitError] = useState("");
   const [toast, setToast] = useState("");
@@ -990,7 +990,7 @@ export default function Sell() {
       /* fall back to the loaded tab */
     }
     setSplitChecked(new Set());
-    setSplitMethod(PAYMENT_METHODS[0]);
+    setSplitLabel(`${fresh.label} 2`);
     setSplitTab(fresh);
   }
 
@@ -1002,44 +1002,40 @@ export default function Sell() {
     });
   }
 
-  async function chargeSplit() {
+  async function saveSplitTicket() {
     if (!splitTab || splitChecked.size === 0 || splitBusy) return;
+    if (!splitLabel.trim()) {
+      setSplitError("Give the new ticket a name.");
+      return;
+    }
+    if (splitChecked.size === splitTab.items.length) {
+      setSplitError("Leave at least one item on this ticket — that's all of them.");
+      return;
+    }
     setSplitBusy(true);
     setSplitError("");
     const ids = [...splitChecked];
-    const paidItems = splitTab.items.filter((i) => splitChecked.has(i.id));
     try {
-      const sale = await posApi.settleTabPartial(splitTab.id, {
+      await posApi.splitTab(splitTab.id, {
         staff_id: currentStaff.id,
-        payment_method: splitMethod,
-        pay_item_ids: ids,
-      });
-      printReceipt({
-        items: paidItems.map((i) => ({ name: i.name, category: i.category, qty: i.qty, price: i.price })),
-        subtotal: sale.subtotal,
-        discount: sale.discount,
-        total: sale.total,
-        paymentMethod: sale.payment_method,
-        staffName: currentStaff.name,
-        customerName: null,
-        pointsEarned: sale.points_earned,
-        timestamp: sale.timestamp,
-        orderType: "dine_in",
-        note: "",
-        orderName: `${splitTab.label} (split)`,
+        item_ids: ids,
+        label: splitLabel.trim(),
       });
       const tabs = await posApi.listTabs();
       setOpenTabs(tabs);
-      const stillOpen = tabs.find((t) => t.id === splitTab.id);
-      if (stillOpen && stillOpen.items.length > 0) {
-        setSplitTab(stillOpen);
+      const src = tabs.find((t) => t.id === splitTab.id);
+      // Resync the on-screen order to what's LEFT on this tab, so charging it
+      // can't re-bill the items we just moved onto the new ticket.
+      if (src && activeTab && activeTab.id === splitTab.id) openTab(src);
+      showToast(`New ticket “${splitLabel.trim()}” created — settle each ticket separately.`);
+      if (src && src.items.length > 0) {
+        // Keep splitting the rest for more people.
+        setSplitTab(src);
         setSplitChecked(new Set());
+        setSplitLabel(`${src.label} ${tabs.filter((t) => t.label.startsWith(src.label)).length + 1}`);
       } else {
-        // Everything's paid — the tab is closed.
-        if (activeTab && activeTab.id === splitTab.id) clearOrder();
         setSplitTab(null);
         setSplitChecked(new Set());
-        showToast("Split complete — tab paid in full ✓");
       }
     } catch (e) {
       setSplitError(e.message);
@@ -1745,20 +1741,19 @@ export default function Sell() {
         <button className="charge-btn" disabled={cart.length === 0 || !payMethod || chargeStatus === "submitting"} onClick={charge}>
           {chargeStatus === "submitting" ? "Charging…" : `Charge ${fmt(finalTotal)}`}
         </button>
-        {activeTab && (
-          <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} onClick={openSplit}>
-            Split bill — pay by item
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+          {activeTab && (
+            <button className="mini-btn" onClick={openSplit}>
+              Split tickets
+            </button>
+          )}
+          <button className="mini-btn" disabled={cart.length === 0} onClick={() => setShowBill(true)}>
+            Show Bill
           </button>
-        )}
-
-        <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={cart.length === 0} onClick={() => setShowBill(true)}>
-          Show Bill
-        </button>
-        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-          <button className="mini-btn" style={{ flex: 1 }} disabled={cart.length === 0} onClick={printCurrentOrder}>
+          <button className="mini-btn" disabled={cart.length === 0} onClick={printCurrentOrder}>
             Reprint Order
           </button>
-          <button className="mini-btn" style={{ flex: 1 }} disabled={cart.length === 0} onClick={printCurrentBill}>
+          <button className="mini-btn" disabled={cart.length === 0} onClick={printCurrentBill}>
             Print Bill
           </button>
         </div>
@@ -1825,7 +1820,7 @@ export default function Sell() {
             <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, margin: "auto 0", background: "var(--cream)", borderRadius: 14, padding: 18, boxShadow: "0 12px 40px rgba(0,0,0,0.3)" }}>
               <h3 style={{ margin: "0 0 2px" }}>Split {splitTab.label}</h3>
               <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 }}>
-                Tick this person's items, pick how they're paying, then charge. Repeat for the next person — the tab closes once everything's paid.
+                Tick this person's items and save them as their own ticket. Repeat for anyone else, then settle each ticket separately from Open tickets.
               </div>
               {splitTab.items.map((i) => {
                 const checked = splitChecked.has(i.id);
@@ -1838,22 +1833,23 @@ export default function Sell() {
                 );
               })}
               <div style={{ display: "flex", justifyContent: "space-between", margin: "12px 2px 10px", fontSize: 16, fontWeight: 700 }}>
-                <span>This person pays</span>
+                <span>New ticket total</span>
                 <span>{fmt(selTotal)}</span>
               </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                {PAYMENT_METHODS.map((m) => (
-                  <button key={m} className="mini-btn" onClick={() => setSplitMethod(m)} style={{ flex: "1 1 30%", background: splitMethod === m ? "var(--rust)" : undefined, color: splitMethod === m ? "#fff" : undefined }}>
-                    {m}
-                  </button>
-                ))}
-              </div>
+              <label style={{ display: "block", fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 4 }}>New ticket name</label>
+              <input
+                type="text"
+                value={splitLabel}
+                onChange={(e) => setSplitLabel(e.target.value)}
+                placeholder="e.g. Table 5 – Ada"
+                style={{ width: "100%", padding: "9px 10px", borderRadius: 8, border: "1px solid var(--line)", fontSize: 14, marginBottom: 10, boxSizing: "border-box" }}
+              />
               {splitError && <div className="error-text" style={{ marginBottom: 8 }}>{splitError}</div>}
-              <button className="charge-btn" disabled={splitChecked.size === 0 || splitBusy} onClick={chargeSplit}>
-                {splitBusy ? "Charging…" : `Charge ${fmt(selTotal)} · ${splitMethod}`}
+              <button className="charge-btn" disabled={splitChecked.size === 0 || splitBusy} onClick={saveSplitTicket}>
+                {splitBusy ? "Saving…" : `Save ${fmt(selTotal)} as a new ticket`}
               </button>
               <button className="mini-btn" style={{ width: "100%", marginTop: 8 }} disabled={splitBusy} onClick={() => setSplitTab(null)}>
-                Done / close
+                Done
               </button>
             </div>
           </div>

@@ -147,43 +147,42 @@ def _subtract_deductions(total: dict | None, part: dict | None) -> dict:
     return out
 
 
-@router.post("/{tab_id}/settle-partial", response_model=pos_schemas.SaleOut, status_code=201)
-def settle_tab_partial(tab_id: int, payload: pos_schemas.TabSplitSettle, db: Session = Depends(get_db)):
-    """Split-the-bill: pay for one person's checked items. Those items leave the
-    tab and become their own sale; the tab closes once it's empty."""
+@router.post("/{tab_id}/split", response_model=pos_schemas.TabOut, status_code=201)
+def split_tab(tab_id: int, payload: pos_schemas.TabSplit, db: Session = Depends(get_db)):
+    """Split-the-bill: move the checked items onto a new ticket of their own, so
+    each person can be settled separately. Nothing is charged here."""
     tab = _get_open_tab(db, tab_id)
-    staff = _get_staff(db, payload.staff_id)
-    customer = _get_customer(db, payload.customer_id)
+    _get_staff(db, payload.staff_id)
 
-    ids = set(payload.pay_item_ids)
-    paid = [i for i in tab.items if i.id in ids]
-    if not paid:
-        raise HTTPException(status_code=400, detail="Select at least one item to pay for.")
-    remaining = [i for i in tab.items if i.id not in ids]
+    ids = set(payload.item_ids)
+    moving = [i for i in tab.items if i.id in ids]
+    if not moving:
+        raise HTTPException(status_code=400, detail="Pick at least one item for the new ticket.")
+    if len(moving) == len(tab.items):
+        raise HTTPException(status_code=400, detail="Leave at least one item on this ticket — that's everything.")
 
-    # Stock (if counted) was taken when the tab opened — don't move it again.
-    # Split the recorded deductions so each sale can restore its share on a void;
-    # the final payment takes whatever's left so nothing is lost to rounding.
-    part = pos_stock.ingredient_deductions(db, paid) if remaining else dict(tab.ingredient_deductions or {})
+    # Stock (if counted) stays put — it moved when the original tab opened; we
+    # just carry each item's share of the recorded deductions to the new ticket.
+    part = pos_stock.ingredient_deductions(db, moving)
 
-    sale = build_sale(db, staff, customer, paid, payload.payment_method, payload.redeem_points, part)
-    db.flush()
-
-    for it in paid:
+    new_tab = pos_models.Tab(
+        label=payload.label.strip(),
+        opened_by_staff_id=payload.staff_id,
+        ingredient_deductions=part,
+    )
+    new_tab.items = [
+        pos_models.TabItem(name=i.name, category=i.category, qty=i.qty, price=i.price, menu_item_id=i.menu_item_id)
+        for i in moving
+    ]
+    db.add(new_tab)
+    for it in moving:
         db.delete(it)
-
-    if remaining:
-        tab.ingredient_deductions = _subtract_deductions(tab.ingredient_deductions, part)
-        tab.updated_at = datetime.now(timezone.utc)
-    else:
-        tab.ingredient_deductions = {}
-        tab.status = "paid"
-        tab.closed_at = datetime.now(timezone.utc)
-        tab.sale_id = sale.id
+    tab.ingredient_deductions = _subtract_deductions(tab.ingredient_deductions, part)
+    tab.updated_at = datetime.now(timezone.utc)
 
     db.commit()
-    db.refresh(sale)
-    return sale
+    db.refresh(new_tab)
+    return new_tab
 
 
 @router.post("/{tab_id}/cancel", response_model=pos_schemas.TabOut)
