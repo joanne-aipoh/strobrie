@@ -350,8 +350,9 @@ export default function PotteryAdmin() {
   const totalBooked = bookingGroups.reduce((n, g) => n + g.bookings.length, 0);
 
   // Past sessions with an email — candidates to notify "pots ready to collect".
+  // No-shows are left out: they never made a pot, so there's nothing to collect.
   const pastPots = [...bookings]
-    .filter((b) => b.date < todayStr && (b.customer_email || "").trim())
+    .filter((b) => b.date < todayStr && (b.customer_email || "").trim() && b.attendance !== "no_show")
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const pendingPots = pastPots.filter((b) => !b.pots_ready_at).length;
 
