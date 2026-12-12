@@ -232,6 +232,7 @@ export default function Requisitions() {
               <thead>
                 <tr style={{ color: "var(--ink-soft)", textAlign: "left" }}>
                   <th style={th}>Date</th>
+                  <th style={th}>Requested by</th>
                   <th style={th}>Vendor</th>
                   <th style={th}>Description</th>
                   <th style={{ ...th, textAlign: "right" }}>Amount</th>
@@ -247,6 +248,7 @@ export default function Requisitions() {
                     <Fragment key={r.id}>
                       <tr style={{ background: open ? "var(--cream-2)" : "transparent" }}>
                         <td style={{ ...td, whiteSpace: "nowrap", cursor: "pointer" }} onClick={toggle}>{fmtShort(r.date)}</td>
+                        <td style={{ ...td, cursor: "pointer" }} onClick={toggle}>{r.requested_by || "—"}</td>
                         <td style={{ ...td, cursor: "pointer" }} onClick={toggle}>{r.vendor_name || "—"}</td>
                         <td style={{ ...td, cursor: "pointer" }} onClick={toggle}>{r.description}</td>
                         <td style={{ ...td, textAlign: "right", fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }} onClick={toggle}>{money(r.total_price)}</td>
@@ -262,10 +264,9 @@ export default function Requisitions() {
                       </tr>
                       {open && (
                         <tr>
-                          <td colSpan={5} style={{ padding: "4px 6px 10px", borderBottom: "1px solid var(--line)", background: "var(--cream-2)" }}>
+                          <td colSpan={6} style={{ padding: "4px 6px 10px", borderBottom: "1px solid var(--line)", background: "var(--cream-2)" }}>
                             <div style={{ fontSize: 12, color: "var(--ink-soft)", marginBottom: 6 }}>
                               ERF #{r.id}
-                              {r.requested_by ? ` · ${r.requested_by}` : ""}
                               {r.status === "paid" && r.paid_date ? ` · paid ${fmtDate(r.paid_date)}` : ""}
                               {r.notes ? ` · “${r.notes}”` : ""}
                             </div>
