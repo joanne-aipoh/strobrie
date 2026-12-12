@@ -307,7 +307,7 @@ export default function Reports() {
 
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>Sales — {periodLabel} (voids reverse loyalty &amp; inventory)</h3>
+          <h3 style={{ margin: 0 }}>Sales — {periodLabel}</h3>
           <div>
             <button className="link-btn" onClick={exportSalesCSV}>
               Export sales CSV
