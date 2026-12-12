@@ -384,15 +384,17 @@ export default function Reports() {
             </tbody>
           </table>
         )}
-        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>Cash Drawer</div>
-          <div style={{ fontSize: 13, color: "var(--ink)", display: "flex", gap: 14, flexWrap: "wrap" }}>
-            <span>Opening balance: <strong>{fmt(cashOpeningAmt)}</strong></span>
-            <span>Added (cash sales{cashManualIn > 0 ? " + top-ups" : ""}): <strong style={{ color: "#1e7d34" }}>+{fmt(cashAdded)}</strong></span>
-            {cashRemoved > 0 && <span>Removed: <strong style={{ color: "#9c2626" }}>−{fmt(cashRemoved)}</strong></span>}
-            <span>Current balance: <strong>{fmt(cashBalance)}</strong></span>
+        {period === "today" && (
+          <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
+            <div style={{ fontWeight: 700, marginBottom: 4 }}>Cash Drawer</div>
+            <div style={{ fontSize: 13, color: "var(--ink)", display: "flex", gap: 14, flexWrap: "wrap" }}>
+              <span>Opening balance: <strong>{fmt(cashOpeningAmt)}</strong></span>
+              <span>Added (cash sales{cashManualIn > 0 ? " + top-ups" : ""}): <strong style={{ color: "#1e7d34" }}>+{fmt(cashAdded)}</strong></span>
+              {cashRemoved > 0 && <span>Removed: <strong style={{ color: "#9c2626" }}>−{fmt(cashRemoved)}</strong></span>}
+              <span>Current balance: <strong>{fmt(cashBalance)}</strong></span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="metric-grid">

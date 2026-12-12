@@ -65,6 +65,26 @@ export default function CashDrawer() {
     };
   }, [movements, sales]);
 
+  // Full ledger: manual movements + each cash sale (since the opening count),
+  // newest first.
+  const history = useMemo(() => {
+    if (!movements || !sales) return [];
+    const opening = movements.find((m) => m.kind === "opening") || null;
+    const anchor = opening ? new Date(opening.created_at) : new Date(0);
+    const moveRows = movements.map((m) => ({
+      key: "m" + m.id, mid: m.id, kind: m.kind,
+      what: m.kind === "opening" ? "Opening count" : m.kind === "in" ? "Cash added" : m.category,
+      note: m.note, amount: m.amount, staff_id: m.staff_id, when: m.created_at, deletable: true,
+    }));
+    const saleRows = sales
+      .filter((s) => !s.voided && s.payment_method === "Cash" && new Date(s.timestamp) > anchor)
+      .map((s) => ({
+        key: "s" + s.id, kind: "sale", what: "Cash sale",
+        note: null, amount: s.total, staff_id: s.staff_id, when: s.timestamp, deletable: false,
+      }));
+    return [...moveRows, ...saleRows].sort((a, b) => new Date(b.when) - new Date(a.when));
+  }, [movements, sales]);
+
   function openForm(m) {
     setMode(m);
     setFormAmount("");
@@ -146,7 +166,7 @@ export default function CashDrawer() {
 
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>History</h3>
-        {movements.length === 0 ? (
+        {history.length === 0 ? (
           <div className="empty-note">No cash movements yet.</div>
         ) : (
           <div style={{ overflowX: "auto" }}>
@@ -155,25 +175,24 @@ export default function CashDrawer() {
                 <tr><th>When</th><th>What</th><th style={{ textAlign: "right" }}>Amount</th><th>By</th><th></th></tr>
               </thead>
               <tbody>
-                {movements.map((m) => {
-                  const sign = m.kind === "out" ? "−" : m.kind === "in" ? "+" : "";
-                  const color = m.kind === "out" ? "#9c2626" : m.kind === "in" ? "#1e7d34" : "var(--ink)";
-                  const what = m.kind === "opening" ? "Opening count" : m.kind === "in" ? "Cash added" : m.category;
+                {history.map((h) => {
+                  const sign = h.kind === "out" ? "−" : h.kind === "opening" ? "" : "+";
+                  const color = h.kind === "out" ? "#9c2626" : h.kind === "opening" ? "var(--ink)" : "#1e7d34";
                   return (
-                    <tr key={m.id}>
-                      <td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(m.created_at)}</td>
-                      <td>{what}{m.note ? <span style={{ color: "var(--ink-soft)" }}> — {m.note}</span> : ""}</td>
-                      <td style={{ textAlign: "right", fontWeight: 700, color, whiteSpace: "nowrap" }}>{sign}{money(m.amount)}</td>
-                      <td style={{ whiteSpace: "nowrap", color: "var(--ink-soft)" }}>{staffName(m.staff_id)}</td>
+                    <tr key={h.key}>
+                      <td style={{ whiteSpace: "nowrap" }}>{fmtDateTime(h.when)}</td>
+                      <td>{h.what}{h.note ? <span style={{ color: "var(--ink-soft)" }}> — {h.note}</span> : ""}</td>
+                      <td style={{ textAlign: "right", fontWeight: 700, color, whiteSpace: "nowrap" }}>{sign}{money(h.amount)}</td>
+                      <td style={{ whiteSpace: "nowrap", color: "var(--ink-soft)" }}>{staffName(h.staff_id)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
-                        {confirmingId === m.id ? (
+                        {h.deletable && (confirmingId === h.mid ? (
                           <>
-                            <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => remove(m.id)}>Delete</button>
+                            <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => remove(h.mid)}>Delete</button>
                             <button className="link-btn" style={{ marginLeft: 8 }} onClick={() => setConfirmingId(null)}>Cancel</button>
                           </>
                         ) : (
-                          <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(m.id)}>✕</button>
-                        )}
+                          <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(h.mid)}>✕</button>
+                        ))}
                       </td>
                     </tr>
                   );
