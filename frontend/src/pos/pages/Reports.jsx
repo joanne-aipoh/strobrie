@@ -354,7 +354,7 @@ export default function Reports() {
             <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 }}>{reportDate}</div>
           </div>
           <button data-capture="skip" className="log-btn" style={{ whiteSpace: "nowrap", width: "auto" }} onClick={downloadSummary} disabled={savingImg}>
-            {savingImg ? "Saving…" : "Download image"}
+            {savingImg ? "Saving…" : "Download Summary"}
           </button>
         </div>
         {payEntries.length === 0 ? (
