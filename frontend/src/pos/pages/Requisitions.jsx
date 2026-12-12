@@ -193,14 +193,14 @@ export default function Requisitions() {
     <>
       {error && <div className="error-text" style={{ marginBottom: 10 }}>{error}</div>}
 
-      <div className="panel">
+      <div className="panel" style={{ paddingTop: 14, paddingBottom: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <h3 style={{ margin: 0 }}>
             Requisitions
             {pendingCount > 0 && <span className="reason-tag" style={{ marginLeft: 8, background: STATUS.pending.bg, color: STATUS.pending.color }}>{pendingCount} pending</span>}
             {notPaidCount > 0 && <span className="reason-tag" style={{ marginLeft: 8, background: STATUS.not_paid.bg, color: STATUS.not_paid.color }}>{notPaidCount} not paid</span>}
           </h3>
-          <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto" }} onClick={() => (showForm ? setShowForm(false) : openNew())}>
+          <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={() => (showForm ? setShowForm(false) : openNew())}>
             {showForm ? "Cancel" : "+ New requisition"}
           </button>
         </div>
