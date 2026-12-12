@@ -26,7 +26,7 @@ class Requisition(Base):
     unit_price: Mapped[int] = mapped_column(Integer, default=0)
     units: Mapped[int] = mapped_column(Integer, default=1)
     total_price: Mapped[int] = mapped_column(Integer, default=0)
-    status: Mapped[str] = mapped_column(String(16), default="pending")
+    status: Mapped[str] = mapped_column(String(16), default="not_paid")
     paid_from: Mapped[str] = mapped_column(String(40), default="")  # bank, set at payment
     paid_date: Mapped[date | None] = mapped_column(Date, default=None)
     notes: Mapped[str | None] = mapped_column(Text, default=None)

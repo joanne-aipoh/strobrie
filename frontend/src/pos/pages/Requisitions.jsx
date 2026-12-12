@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { posApi } from "../posApi.js";
 import { usePosAuth } from "../PosAuthContext.jsx";
 
@@ -6,22 +6,28 @@ import { usePosAuth } from "../PosAuthContext.jsx";
 const DEPTS = ["Hot Kitchen", "Bakery", "Drinks", "Front Office", "General", "Joanne"];
 const BANKS = ["Zenith Rev", "Providus Rev", "Providus Opex", "GTB", "Cash"];
 
+// Matches the Excel's Payment Status column.
 const STATUS = {
+  not_paid: { label: "Not paid", bg: "#fde0e0", color: "#9c2626" },
   pending: { label: "Pending", bg: "#fdecd0", color: "#9a6612" },
-  approved: { label: "Approved", bg: "#d9e8fb", color: "#1d5fa8" },
   debit_pending: { label: "Debit pending", bg: "#efe8da", color: "#7a6433" },
   paid: { label: "Paid", bg: "#dff0e0", color: "#1e7d34" },
-  declined: { label: "Declined", bg: "#fde0e0", color: "#9c2626" },
 };
+const STATUS_ORDER = ["not_paid", "pending", "debit_pending", "paid"];
 
 const label = { fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 3, display: "block" };
 const field = { width: "100%", padding: "8px 10px", fontSize: 14, border: "1px solid var(--line)", borderRadius: 8, background: "#fff", boxSizing: "border-box" };
+const th = { padding: "4px 6px", fontSize: 11.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--line)" };
+const td = { padding: "7px 6px", borderBottom: "1px solid var(--line)", verticalAlign: "top" };
 
 function money(n) {
   return "₦" + Math.round(n || 0).toLocaleString("en-NG");
 }
 function fmtDate(d) {
   return new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+function fmtShort(d) {
+  return new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 function monthLabel(key) {
   return new Date(key + "-01T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
@@ -44,9 +50,8 @@ export default function Requisitions() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(BLANK);
   const [busy, setBusy] = useState(false);
-  const [payingId, setPayingId] = useState(null);
-  const [payForm, setPayForm] = useState({ paid_from: BANKS[0], paid_date: todayIso() });
   const [confirmingId, setConfirmingId] = useState(null);
+  const [openId, setOpenId] = useState(null); // row whose detail/actions are expanded
 
   function load() {
     return posApi.requisitions().then(setRows).catch((e) => setError(e.message));
@@ -98,11 +103,22 @@ export default function Requisitions() {
     }
   }
 
-  async function setStatus(r, status, extra = {}) {
+  async function setStatus(r, status) {
+    if (status === r.status) return;
     setError("");
     try {
-      await posApi.setRequisitionStatus(r.id, { status, staff_id: currentStaff?.id ?? null, ...extra });
-      setPayingId(null);
+      await posApi.setRequisitionStatus(r.id, { status, staff_id: currentStaff?.id ?? null });
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function setPaidFrom(r, paid_from) {
+    setError("");
+    try {
+      // reuse the status endpoint (it accepts paid_from); keeps the row paid
+      await posApi.setRequisitionStatus(r.id, { status: "paid", paid_from, staff_id: currentStaff?.id ?? null });
       await load();
     } catch (e) {
       setError(e.message);
@@ -128,7 +144,7 @@ export default function Requisitions() {
     return Object.entries(m).sort((a, b) => b[0].localeCompare(a[0]));
   }, [rows]);
 
-  const pendingCount = (rows || []).filter((r) => r.status === "pending").length;
+  const outstanding = (rows || []).filter((r) => r.status !== "paid").length;
 
   if (rows === null) return <p>Loading&hellip;</p>;
 
@@ -139,7 +155,7 @@ export default function Requisitions() {
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <h3 style={{ margin: 0 }}>
-            Requisitions{pendingCount > 0 && <span className="reason-tag" style={{ marginLeft: 8 }}>{pendingCount} pending</span>}
+            Requisitions{outstanding > 0 && <span className="reason-tag" style={{ marginLeft: 8 }}>{outstanding} unpaid</span>}
           </h3>
           <button className="link-btn" onClick={() => (showForm ? setShowForm(false) : openNew())}>
             {showForm ? "Cancel" : "+ New requisition"}
@@ -188,77 +204,77 @@ export default function Requisitions() {
                   {money(paid)} paid · {money(total)} total
                 </span>
               </div>
-              {items.map((r) => {
-                const st = STATUS[r.status] || STATUS.pending;
-                return (
-                  <div key={r.id} style={{ padding: "9px 0", borderBottom: "1px solid var(--line)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13.5 }}>
-                          <strong>{r.description}</strong>
-                        </div>
-                        <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 2 }}>
-                          ERF #{r.id} · {fmtDate(r.date)}
-                          {r.requested_by ? ` · ${r.requested_by}` : ""}
-                          {r.vendor_name ? ` · ${r.vendor_name}` : ""}
-                        </div>
-                        {r.status === "paid" && (
-                          <div style={{ fontSize: 12, color: "#1e7d34", marginTop: 2 }}>
-                            Paid{r.paid_from ? ` from ${r.paid_from}` : ""}{r.paid_date ? ` · ${fmtDate(r.paid_date)}` : ""}
-                          </div>
-                        )}
-                        {r.notes && <div style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 2 }}>“{r.notes}”</div>}
-                      </div>
-                      <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        <div style={{ fontWeight: 700, fontSize: 15 }}>{money(r.total_price)}</div>
-                        <span style={{ display: "inline-block", marginTop: 4, fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: st.bg, color: st.color }}>
-                          {st.label}
-                        </span>
-                      </div>
-                    </div>
-
-                    {payingId === r.id ? (
-                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
-                        <span style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>Paid from:</span>
-                        <select value={payForm.paid_from} onChange={(e) => setPayForm((f) => ({ ...f, paid_from: e.target.value }))} style={{ ...field, width: "auto" }}>
-                          {BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
-                        </select>
-                        <input type="date" value={payForm.paid_date} onChange={(e) => setPayForm((f) => ({ ...f, paid_date: e.target.value }))} style={{ ...field, width: "auto" }} />
-                        <button className="link-btn" style={{ fontWeight: 700, color: "#1e7d34" }} onClick={() => setStatus(r, "paid", payForm)}>Confirm paid</button>
-                        <button className="link-btn" onClick={() => setPayingId(null)}>Cancel</button>
-                      </div>
-                    ) : confirmingId === r.id ? (
-                      <div style={{ fontSize: 12.5, marginTop: 8 }}>
-                        Delete this requisition?{" "}
-                        <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => remove(r.id)}>Yes</button>{"  "}
-                        <button className="link-btn" onClick={() => setConfirmingId(null)}>No</button>
-                      </div>
-                    ) : (
-                      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
-                        {r.status === "pending" && (
-                          <>
-                            <button className="link-btn" style={{ fontWeight: 700, color: "#1d5fa8" }} onClick={() => setStatus(r, "approved")}>Approve</button>
-                            <button className="link-btn" style={{ color: "var(--danger)" }} onClick={() => setStatus(r, "declined")}>Decline</button>
-                          </>
-                        )}
-                        {(r.status === "approved" || r.status === "debit_pending") && (
-                          <button className="link-btn" style={{ fontWeight: 700, color: "#1e7d34" }} onClick={() => { setPayForm({ paid_from: r.paid_from || BANKS[0], paid_date: todayIso() }); setPayingId(r.id); }}>Mark paid</button>
-                        )}
-                        {r.status === "approved" && (
-                          <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setStatus(r, "debit_pending")}>Debit pending</button>
-                        )}
-                        {r.status === "declined" && (
-                          <button className="link-btn" onClick={() => setStatus(r, "pending")}>Re-open</button>
-                        )}
-                        {r.status !== "paid" && (
-                          <button className="link-btn" onClick={() => openEdit(r)}>Edit</button>
-                        )}
-                        <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(r.id)}>Delete</button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ color: "var(--ink-soft)", textAlign: "left" }}>
+                      <th style={th}>Date</th>
+                      <th style={th}>Vendor</th>
+                      <th style={th}>Description</th>
+                      <th style={{ ...th, textAlign: "right" }}>Amount</th>
+                      <th style={{ ...th, textAlign: "center" }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((r) => {
+                      const st = STATUS[r.status] || STATUS.not_paid;
+                      const open = openId === r.id;
+                      return (
+                        <Fragment key={r.id}>
+                          <tr style={{ background: open ? "var(--cream-2)" : "transparent" }}>
+                            <td style={{ ...td, whiteSpace: "nowrap", cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{fmtShort(r.date)}</td>
+                            <td style={{ ...td, cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{r.vendor_name || "—"}</td>
+                            <td style={{ ...td, cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{r.description}</td>
+                            <td style={{ ...td, textAlign: "right", fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{money(r.total_price)}</td>
+                            <td style={{ ...td, textAlign: "center" }}>
+                              <select
+                                value={STATUS[r.status] ? r.status : "not_paid"}
+                                onChange={(e) => setStatus(r, e.target.value)}
+                                style={{ border: "none", borderRadius: 999, padding: "3px 6px", fontSize: 11, fontWeight: 700, background: st.bg, color: st.color, cursor: "pointer", appearance: "none", textAlign: "center" }}
+                              >
+                                {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+                              </select>
+                            </td>
+                          </tr>
+                          {open && (
+                            <tr>
+                              <td colSpan={5} style={{ padding: "4px 6px 10px", borderBottom: "1px solid var(--line)", background: "var(--cream-2)" }}>
+                                <div style={{ fontSize: 12, color: "var(--ink-soft)", marginBottom: 6 }}>
+                                  ERF #{r.id}
+                                  {r.requested_by ? ` · ${r.requested_by}` : ""}
+                                  {r.status === "paid" && r.paid_date ? ` · paid ${fmtDate(r.paid_date)}` : ""}
+                                  {r.notes ? ` · “${r.notes}”` : ""}
+                                </div>
+                                {confirmingId === r.id ? (
+                                  <div style={{ fontSize: 12.5 }}>
+                                    Delete this requisition?{" "}
+                                    <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => remove(r.id)}>Yes</button>{"  "}
+                                    <button className="link-btn" onClick={() => setConfirmingId(null)}>No</button>
+                                  </div>
+                                ) : (
+                                  <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                                    {r.status === "paid" && (
+                                      <label style={{ fontSize: 12.5, color: "var(--ink-soft)", display: "flex", gap: 6, alignItems: "center" }}>
+                                        Paid from:
+                                        <select value={r.paid_from || ""} onChange={(e) => setPaidFrom(r, e.target.value)} style={{ ...field, width: "auto", padding: "4px 8px" }}>
+                                          <option value="">—</option>
+                                          {BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
+                                        </select>
+                                      </label>
+                                    )}
+                                    <button className="link-btn" onClick={() => openEdit(r)}>Edit</button>
+                                    <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(r.id)}>Delete</button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           );
         })

@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Status = Literal["pending", "approved", "declined", "debit_pending", "paid"]
+Status = Literal["not_paid", "pending", "debit_pending", "paid"]
 
 
 class RequisitionBase(BaseModel):
@@ -38,7 +38,7 @@ class RequisitionOut(RequisitionBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    status: Status
+    status: str  # plain str on output so a legacy value never 500s the list
     raised_by_staff_id: int | None
     approved_by_staff_id: int | None
     created_at: datetime

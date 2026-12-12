@@ -34,7 +34,7 @@ def update_requisition(req_id: int, payload: requisition_schemas.RequisitionUpda
     req = db.get(requisition_models.Requisition, req_id)
     if not req:
         raise HTTPException(status_code=404, detail="Requisition not found")
-    for field, value in payload.model_dump().items():
+    for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(req, field, value)
     req.updated_at = datetime.now(timezone.utc)
     db.commit()
@@ -44,15 +44,16 @@ def update_requisition(req_id: int, payload: requisition_schemas.RequisitionUpda
 
 @admin_router.patch("/{req_id}/status", response_model=requisition_schemas.RequisitionOut)
 def set_status(req_id: int, payload: requisition_schemas.RequisitionStatusUpdate, db: Session = Depends(get_db)):
-    """Approve / decline / mark debit-pending / mark paid."""
+    """Set the payment status (not_paid / pending / debit_pending / paid)."""
     req = db.get(requisition_models.Requisition, req_id)
     if not req:
         raise HTTPException(status_code=404, detail="Requisition not found")
     req.status = payload.status
-    if payload.status == "approved" and payload.staff_id is not None:
+    if payload.staff_id is not None:
         req.approved_by_staff_id = payload.staff_id
     if payload.status == "paid":
-        req.paid_from = payload.paid_from or req.paid_from
+        if payload.paid_from:
+            req.paid_from = payload.paid_from
         req.paid_date = payload.paid_date or req.paid_date or date_cls.today()
     req.updated_at = datetime.now(timezone.utc)
     db.commit()
