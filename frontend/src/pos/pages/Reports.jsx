@@ -178,6 +178,15 @@ export default function Reports() {
   const cashAdded = cashSalesSince + cashManualIn;
   const cashBalance = cashOpeningAmt + cashAdded - cashRemoved;
 
+  // Actual calendar date (or range) the summary covers.
+  const reportDate = (() => {
+    const fmtD = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    if (period === "all") return "All time";
+    const end = endDate ? new Date(endDate.getTime() - 1) : new Date();
+    if (startDate.toDateString() === end.toDateString()) return fmtD(startDate);
+    return `${fmtD(startDate)} – ${fmtD(end)}`;
+  })();
+
   // All sales (incl. voided, shown struck-through) within the period, newest
   // first, capped so a long "All time" list doesn't render thousands of rows.
   const recentSales = sales.filter((s) => inPeriod(s.timestamp)).slice(0, 50);
@@ -312,7 +321,8 @@ export default function Reports() {
       </div>
 
       <div className="panel">
-        <h3>Payment type — {periodLabel}</h3>
+        <h3 style={{ marginBottom: 2 }}>Payment Summary — {periodLabel}</h3>
+        <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 }}>{reportDate}</div>
         {payEntries.length === 0 ? (
           <div className="empty-note">No sales in this period.</div>
         ) : (
