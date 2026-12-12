@@ -335,6 +335,24 @@ export default function Pottery() {
           </p>
         </div>
 
+        <div style={{ ...card, marginBottom: 20 }}>
+          <h2 style={{ fontSize: 21, margin: "0 0 4px", color: INK }}>Made at Strobrie</h2>
+          <p style={{ color: SOFT, fontSize: 14.5, lineHeight: 1.6, margin: "0 0 14px" }}>
+            A few pieces thrown, carved and kiln-fired right here — the kind of thing you'll take home.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+            {["pottery-1.jpg", "pottery-2.jpg", "pottery-3.jpg", "pottery-4.jpg"].map((src, i) => (
+              <img
+                key={src}
+                src={"/" + src}
+                alt={`Pottery made at Strobrie (${i + 1})`}
+                loading="lazy"
+                style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", borderRadius: 14, border: `1px solid ${LINE}`, display: "block" }}
+              />
+            ))}
+          </div>
+        </div>
+
         <div id="book" style={{ scrollMarginTop: 72 }} />
         {loadErr && <div style={{ ...card, color: "#9c2626" }}>Couldn't load slots right now ({loadErr}).</div>}
 
