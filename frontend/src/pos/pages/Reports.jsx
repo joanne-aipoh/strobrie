@@ -353,7 +353,7 @@ export default function Reports() {
             <h3 style={{ marginBottom: 2 }}>Payment Summary — {periodLabel}</h3>
             <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 }}>{reportDate}</div>
           </div>
-          <button data-capture="skip" className="link-btn" onClick={downloadSummary} disabled={savingImg}>
+          <button data-capture="skip" className="log-btn" style={{ whiteSpace: "nowrap", width: "auto" }} onClick={downloadSummary} disabled={savingImg}>
             {savingImg ? "Saving…" : "Download image"}
           </button>
         </div>
