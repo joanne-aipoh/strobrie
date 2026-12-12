@@ -117,49 +117,38 @@ export default function CashDrawer() {
         <div style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.1, margin: "2px 0 8px" }}>{money(summary.balance)}</div>
         <div style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>
           {summary.opening
-            ? <>Counted {money(summary.openingAmount)} on {fmtDateTime(summary.opening.created_at)}</>
-            : <>No opening count set yet — set one to anchor the balance.</>}
-          {" · "}+{money(summary.cashSales)} cash sales
+            ? <>Starting balance {money(summary.openingAmount)} ({fmtDateTime(summary.opening.created_at)})</>
+            : <>Starting balance not set.</>}
+          {" · "}+{money(summary.cashSales)} from cash sales
           {summary.manualIn > 0 && <> · +{money(summary.manualIn)} added</>}
           {summary.manualOut > 0 && <> · −{money(summary.manualOut)} removed</>}
+          <div style={{ marginTop: 2 }}>Cash is added automatically from Cash sales; use “Remove cash” when money leaves the drawer.</div>
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
           <button className="log-btn" onClick={() => openForm("out")}>− Remove cash</button>
-          <button className="link-btn" onClick={() => openForm("in")}>+ Add cash</button>
-          <button className="link-btn" onClick={() => openForm("opening")}>Count / reset balance</button>
         </div>
 
-        {mode && (
+        {mode === "out" && (
           <div style={{ background: "var(--cream-2)", borderRadius: 8, padding: 12, marginTop: 12 }}>
-            <div style={{ fontWeight: 700, marginBottom: 8 }}>
-              {mode === "out" ? "Remove cash" : mode === "in" ? "Add cash" : "Set counted balance"}
-            </div>
+            <div style={{ fontWeight: 700, marginBottom: 8 }}>Remove cash</div>
             <div className="form-grid">
-              {mode === "out" && (
-                <div className="form-field"><label style={label}>Reason</label>
-                  <select value={formReason} onChange={(e) => setFormReason(e.target.value)} style={field}>
-                    {OUT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </div>
-              )}
+              <div className="form-field"><label style={label}>Reason</label>
+                <select value={formReason} onChange={(e) => setFormReason(e.target.value)} style={field}>
+                  {OUT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </div>
               <div className="form-field"><label style={label}>Amount (₦)</label>
                 <input type="number" min="0" value={formAmount} onChange={(e) => setFormAmount(e.target.value)} style={field} placeholder="0" autoFocus />
               </div>
               <div className="form-field"><label style={label}>Note (optional)</label>
-                <input value={formNote} onChange={(e) => setFormNote(e.target.value)} style={field}
-                  placeholder={mode === "out" ? "e.g. deposited to Zenith" : mode === "opening" ? "e.g. morning count" : "e.g. float top-up"} />
+                <input value={formNote} onChange={(e) => setFormNote(e.target.value)} style={field} placeholder="e.g. deposited to Zenith" />
               </div>
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
               <button className="log-btn" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
               <button className="link-btn" onClick={() => setMode(null)}>Cancel</button>
             </div>
-            {mode === "opening" && (
-              <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 8 }}>
-                Enter the cash actually in the drawer now. This becomes the new starting point; cash sales and adjustments after it build the running balance.
-              </div>
-            )}
           </div>
         )}
       </div>
