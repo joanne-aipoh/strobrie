@@ -16,6 +16,12 @@ const STATUS_ORDER = ["not_paid", "pending", "debit_pending", "paid"];
 
 const label = { fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 3, display: "block" };
 const field = { width: "100%", padding: "8px 10px", fontSize: 14, border: "1px solid var(--line)", borderRadius: 8, background: "#fff", boxSizing: "border-box" };
+const monthArrow = {
+  width: 34, height: 34, borderRadius: "50%", border: "1px solid var(--line)",
+  background: "#fff", color: "var(--rust)", fontSize: 18, fontWeight: 700, lineHeight: 1,
+  cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center",
+  padding: 0, boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
+};
 const th = { padding: "4px 6px", fontSize: 11.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.03em", borderBottom: "1px solid var(--line)" };
 const td = { padding: "7px 6px", borderBottom: "1px solid var(--line)", verticalAlign: "top" };
 
@@ -148,9 +154,11 @@ export default function Requisitions() {
     return list;
   }, [byMonth, month]);
   const monthTotal = monthItems.reduce((s, r) => s + (r.total_price || 0), 0);
-  const monthPaid = monthItems
-    .filter((r) => r.status === "paid")
-    .reduce((s, r) => s + (r.total_price || 0), 0);
+  const sumByStatus = (st) => monthItems.filter((r) => r.status === st).reduce((s, r) => s + (r.total_price || 0), 0);
+  const monthPaid = sumByStatus("paid");
+  const monthNotPaid = sumByStatus("not_paid");
+  const monthPending = sumByStatus("pending");
+  const monthDebit = sumByStatus("debit_pending");
 
   const outstanding = (rows || []).filter((r) => r.status !== "paid").length;
 
@@ -199,17 +207,21 @@ export default function Requisitions() {
       </div>
 
       <div className="panel">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <button className="link-btn" style={{ fontSize: 20, lineHeight: 1, padding: "0 8px" }} aria-label="Previous month"
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button style={monthArrow} aria-label="Previous month"
               onClick={() => { setMonth(shiftMonth(month, -1)); setOpenId(null); setConfirmingId(null); }}>‹</button>
-            <h3 style={{ margin: 0, minWidth: 148, textAlign: "center" }}>{monthLabel(month)}</h3>
-            <button className="link-btn" style={{ fontSize: 20, lineHeight: 1, padding: "0 8px" }} aria-label="Next month"
+            <h3 style={{ margin: 0, minWidth: 150, textAlign: "center" }}>{monthLabel(month)}</h3>
+            <button style={monthArrow} aria-label="Next month"
               onClick={() => { setMonth(shiftMonth(month, 1)); setOpenId(null); setConfirmingId(null); }}>›</button>
           </div>
-          <span style={{ fontSize: 12.5, color: "var(--ink-soft)", textAlign: "right" }}>
-            {money(monthPaid)} paid · {money(monthTotal)} total
-          </span>
+          <div style={{ fontSize: 12.5, color: "var(--ink-soft)", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline" }}>
+            <span style={{ color: STATUS.paid.color }}>{money(monthPaid)} paid</span>
+            <span style={{ color: STATUS.not_paid.color }}>{money(monthNotPaid)} not paid</span>
+            <span style={{ color: STATUS.pending.color }}>{money(monthPending)} pending</span>
+            {monthDebit > 0 && <span style={{ color: STATUS.debit_pending.color }}>{money(monthDebit)} debit pending</span>}
+            <span style={{ color: "var(--ink)", fontWeight: 700 }}>{money(monthTotal)} total</span>
+          </div>
         </div>
 
         {monthItems.length === 0 ? (
