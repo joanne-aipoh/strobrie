@@ -115,17 +115,8 @@ export default function CashDrawer() {
       <div className="panel">
         <div className="label" style={{ color: "var(--ink-soft)", fontSize: 13 }}>Cash in drawer</div>
         <div style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.1, margin: "2px 0 8px" }}>{money(summary.balance)}</div>
-        <div style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>
-          {summary.opening
-            ? <>Starting balance {money(summary.openingAmount)} ({fmtDateTime(summary.opening.created_at)})</>
-            : <>Starting balance not set.</>}
-          {" · "}+{money(summary.cashSales)} from cash sales
-          {summary.manualIn > 0 && <> · +{money(summary.manualIn)} added</>}
-          {summary.manualOut > 0 && <> · −{money(summary.manualOut)} removed</>}
-          <div style={{ marginTop: 2 }}>Cash is added automatically from Cash sales; use “Remove cash” when money leaves the drawer.</div>
-        </div>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
           <button className="log-btn" onClick={() => openForm("out")}>− Remove cash</button>
         </div>
 

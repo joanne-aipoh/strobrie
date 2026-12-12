@@ -215,8 +215,8 @@ export default function Requisitions() {
           </div>
           <div style={{ fontSize: 12.5, color: "var(--ink-soft)", fontWeight: 700, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline" }}>
             <span style={{ color: STATUS.paid.color }}>{money(monthPaid)} paid</span>
-            <span style={{ color: STATUS.not_paid.color }}>{money(monthNotPaid)} not paid</span>
             <span style={{ color: STATUS.pending.color }}>{money(monthPending)} pending</span>
+            <span style={{ color: STATUS.not_paid.color }}>{money(monthNotPaid)} not paid</span>
             <span style={{ color: "var(--ink)" }}>{money(monthTotal)} total</span>
           </div>
         </div>
