@@ -79,7 +79,7 @@ export default function CashDrawer() {
     const saleRows = sales
       .filter((s) => !s.voided && s.payment_method === "Cash" && new Date(s.timestamp) > anchor)
       .map((s) => ({
-        key: "s" + s.id, kind: "sale", what: "Cash sale",
+        key: "s" + s.id, kind: "sale", what: "Cash sales",
         note: null, amount: s.total, staff_id: s.staff_id, when: s.timestamp, deletable: false,
       }));
     return [...moveRows, ...saleRows].sort((a, b) => new Date(b.when) - new Date(a.when));
