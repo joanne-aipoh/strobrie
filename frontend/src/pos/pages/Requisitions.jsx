@@ -4,7 +4,6 @@ import { usePosAuth } from "../PosAuthContext.jsx";
 
 // Suggestions from the OPEX sheet's Aux lists — editable (datalist), not fixed.
 const DEPTS = ["Hot Kitchen", "Bakery", "Drinks", "Front Office", "General", "Joanne"];
-const BANKS = ["Zenith Rev", "Providus Rev", "Providus Opex", "GTB", "Cash"];
 
 // Matches the Excel's Payment Status column.
 const STATUS = {
@@ -118,17 +117,6 @@ export default function Requisitions() {
     setError("");
     try {
       await posApi.setRequisitionStatus(r.id, { status, staff_id: currentStaff?.id ?? null });
-      await load();
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  async function setPaidFrom(r, paid_from) {
-    setError("");
-    try {
-      // reuse the status endpoint (it accepts paid_from); keeps the row paid
-      await posApi.setRequisitionStatus(r.id, { status: "paid", paid_from, staff_id: currentStaff?.id ?? null });
       await load();
     } catch (e) {
       setError(e.message);
@@ -278,15 +266,6 @@ export default function Requisitions() {
                               </div>
                             ) : (
                               <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                                {r.status === "paid" && (
-                                  <label style={{ fontSize: 12.5, color: "var(--ink-soft)", display: "flex", gap: 6, alignItems: "center" }}>
-                                    Paid from:
-                                    <select value={r.paid_from || ""} onChange={(e) => setPaidFrom(r, e.target.value)} style={{ ...field, width: "auto", padding: "4px 8px" }}>
-                                      <option value="">—</option>
-                                      {BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
-                                    </select>
-                                  </label>
-                                )}
                                 <button className="link-btn" onClick={() => openEdit(r)}>Edit</button>
                                 <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(r.id)}>Delete</button>
                               </div>
