@@ -158,7 +158,8 @@ export default function Requisitions() {
   const monthNotPaid = sumByStatus("not_paid");
   const monthPending = sumByStatus("pending");
 
-  const outstanding = (rows || []).filter((r) => r.status !== "paid").length;
+  const pendingCount = (rows || []).filter((r) => r.status === "pending").length;
+  const notPaidCount = (rows || []).filter((r) => r.status === "not_paid").length;
 
   if (rows === null) return <p>Loading&hellip;</p>;
 
@@ -169,7 +170,9 @@ export default function Requisitions() {
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <h3 style={{ margin: 0 }}>
-            Requisitions{outstanding > 0 && <span className="reason-tag" style={{ marginLeft: 8 }}>{outstanding} unpaid</span>}
+            Requisitions
+            {pendingCount > 0 && <span className="reason-tag" style={{ marginLeft: 8, background: STATUS.pending.bg, color: STATUS.pending.color }}>{pendingCount} pending</span>}
+            {notPaidCount > 0 && <span className="reason-tag" style={{ marginLeft: 8, background: STATUS.not_paid.bg, color: STATUS.not_paid.color }}>{notPaidCount} not paid</span>}
           </h3>
           <button className="link-btn" onClick={() => (showForm ? setShowForm(false) : openNew())}>
             {showForm ? "Cancel" : "+ New requisition"}
