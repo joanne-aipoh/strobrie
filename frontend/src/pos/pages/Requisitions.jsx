@@ -66,6 +66,7 @@ export default function Requisitions() {
   const [confirmingId, setConfirmingId] = useState(null);
   const [openId, setOpenId] = useState(null); // row whose detail/actions are expanded
   const [month, setMonth] = useState(thisMonthKey()); // which month is in view
+  const [carrying, setCarrying] = useState(false);
 
   function load() {
     return posApi.requisitions().then(setRows).catch((e) => setError(e.message));
@@ -158,6 +159,31 @@ export default function Requisitions() {
   const monthNotPaid = sumByStatus("not_paid");
   const monthPending = sumByStatus("pending");
 
+  // Items that can be carried to the next month: anything not yet paid.
+  const carryItems = monthItems.filter((r) => r.status === "pending" || r.status === "not_paid");
+
+  async function carryOver() {
+    const next = shiftMonth(month, 1);
+    const newDate = next + "-01";
+    if (carryItems.length === 0) return;
+    if (!window.confirm(`Move ${carryItems.length} unpaid requisition${carryItems.length === 1 ? "" : "s"} to ${monthLabel(next)}?`)) return;
+    setCarrying(true);
+    setError("");
+    try {
+      for (const r of carryItems) {
+        await posApi.updateRequisition(r.id, { date: newDate });
+      }
+      await load();
+      setOpenId(null);
+      setConfirmingId(null);
+      setMonth(next);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setCarrying(false);
+    }
+  }
+
   const pendingCount = (rows || []).filter((r) => r.status === "pending").length;
   const notPaidCount = (rows || []).filter((r) => r.status === "not_paid").length;
 
@@ -223,6 +249,14 @@ export default function Requisitions() {
             <span style={{ color: "var(--ink)" }}>{money(monthTotal)} total</span>
           </div>
         </div>
+
+        {carryItems.length > 0 && (
+          <div style={{ marginBottom: 10 }}>
+            <button className="link-btn" style={{ fontWeight: 700 }} disabled={carrying} onClick={carryOver}>
+              {carrying ? "Moving…" : `↪ Carry ${carryItems.length} unpaid to ${monthLabel(shiftMonth(month, 1))}`}
+            </button>
+          </div>
+        )}
 
         {monthItems.length === 0 ? (
           <div className="empty-note">No requisitions in {monthLabel(month)}.</div>
