@@ -3,7 +3,7 @@ import { posApi } from "../posApi.js";
 import { usePosAuth } from "../PosAuthContext.jsx";
 
 // Suggestions from the OPEX sheet's Aux lists — editable (datalist), not fixed.
-const DEPTS = ["Hot Kitchen", "Bakery", "Drinks", "Front Office", "Pottery", "General", "CEO"];
+const DEPTS = ["Hot Kitchen", "Bakery", "Drinks", "Front Office", "General", "Joanne"];
 const BANKS = ["Zenith Rev", "Providus Rev", "Providus Opex", "GTB", "Cash"];
 
 const STATUS = {
@@ -33,7 +33,7 @@ function todayIso() {
 
 const BLANK = {
   date: "", requested_by: "", vendor_name: "", description: "",
-  unit_price: "", units: "1", total_price: "", notes: "",
+  total_price: "", notes: "",
 };
 
 export default function Requisitions() {
@@ -55,13 +55,6 @@ export default function Requisitions() {
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  // Auto-total from unit price × units (staff can still type over it).
-  useEffect(() => {
-    const up = Number(form.unit_price || 0);
-    const u = Number(form.units || 0);
-    if (up > 0 && u > 0) setForm((f) => ({ ...f, total_price: String(up * u) }));
-  }, [form.unit_price, form.units]);
-
   function openNew() {
     setForm({ ...BLANK, date: todayIso() });
     setEditingId(null);
@@ -70,8 +63,7 @@ export default function Requisitions() {
   function openEdit(r) {
     setForm({
       date: r.date, requested_by: r.requested_by || "", vendor_name: r.vendor_name || "",
-      description: r.description || "", unit_price: r.unit_price ? String(r.unit_price) : "",
-      units: String(r.units || 1), total_price: r.total_price ? String(r.total_price) : "",
+      description: r.description || "", total_price: r.total_price ? String(r.total_price) : "",
       notes: r.notes || "",
     });
     setEditingId(r.id);
@@ -90,8 +82,6 @@ export default function Requisitions() {
       requested_by: form.requested_by.trim(),
       vendor_name: form.vendor_name.trim(),
       description: form.description.trim(),
-      unit_price: Number(form.unit_price || 0),
-      units: Number(form.units || 1),
       total_price: Number(form.total_price || 0),
       notes: form.notes.trim() || null,
     };
@@ -172,16 +162,10 @@ export default function Requisitions() {
               <textarea value={form.description} onChange={set("description")} style={{ ...field, minHeight: 48, resize: "vertical" }} placeholder="What's being requested" />
             </div>
             <div className="form-grid" style={{ marginTop: 8 }}>
-              <div className="form-field"><label style={label}>Unit price (₦)</label>
-                <input type="number" min="0" value={form.unit_price} onChange={set("unit_price")} style={field} placeholder="0" /></div>
-              <div className="form-field"><label style={label}>Units</label>
-                <input type="number" min="1" value={form.units} onChange={set("units")} style={field} /></div>
-              <div className="form-field"><label style={label}>Total (₦)</label>
+              <div className="form-field"><label style={label}>Amount (₦)</label>
                 <input type="number" min="0" value={form.total_price} onChange={set("total_price")} style={field} placeholder="0" /></div>
-            </div>
-            <div style={{ marginTop: 8 }}>
-              <label style={label}>Note (optional)</label>
-              <input value={form.notes} onChange={set("notes")} style={field} placeholder="Anything to add" />
+              <div className="form-field"><label style={label}>Note (optional)</label>
+                <input value={form.notes} onChange={set("notes")} style={field} placeholder="Anything to add" /></div>
             </div>
             <button className="log-btn" style={{ marginTop: 10 }} disabled={busy} onClick={save}>
               {busy ? "Saving…" : editingId ? "Save changes" : "Raise requisition"}
@@ -217,7 +201,6 @@ export default function Requisitions() {
                           ERF #{r.id} · {fmtDate(r.date)}
                           {r.requested_by ? ` · ${r.requested_by}` : ""}
                           {r.vendor_name ? ` · ${r.vendor_name}` : ""}
-                          {r.units > 1 ? ` · ${r.units} × ${money(r.unit_price)}` : ""}
                         </div>
                         {r.status === "paid" && (
                           <div style={{ fontSize: 12, color: "#1e7d34", marginTop: 2 }}>
