@@ -8,11 +8,10 @@ const DEPTS = ["Hot Kitchen", "Bakery", "Drinks", "Front Office", "General", "Jo
 // Matches the Excel's Payment Status column.
 const STATUS = {
   not_paid: { label: "Not paid", bg: "#fde0e0", color: "#9c2626" },
-  pending: { label: "Pending", bg: "#fdecd0", color: "#9a6612" },
-  debit_pending: { label: "Debit pending", bg: "#efe8da", color: "#7a6433" },
+  pending: { label: "Pending", bg: "#d9e8fb", color: "#1d5fa8" },
   paid: { label: "Paid", bg: "#dff0e0", color: "#1e7d34" },
 };
-const STATUS_ORDER = ["not_paid", "pending", "debit_pending", "paid"];
+const STATUS_ORDER = ["not_paid", "pending", "paid"];
 
 const label = { fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 3, display: "block" };
 const field = { width: "100%", padding: "8px 10px", fontSize: 14, border: "1px solid var(--line)", borderRadius: 8, background: "#fff", boxSizing: "border-box" };
@@ -158,7 +157,6 @@ export default function Requisitions() {
   const monthPaid = sumByStatus("paid");
   const monthNotPaid = sumByStatus("not_paid");
   const monthPending = sumByStatus("pending");
-  const monthDebit = sumByStatus("debit_pending");
 
   const outstanding = (rows || []).filter((r) => r.status !== "paid").length;
 
@@ -215,12 +213,11 @@ export default function Requisitions() {
             <button style={monthArrow} aria-label="Next month"
               onClick={() => { setMonth(shiftMonth(month, 1)); setOpenId(null); setConfirmingId(null); }}>›</button>
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--ink-soft)", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline" }}>
+          <div style={{ fontSize: 12.5, color: "var(--ink-soft)", fontWeight: 700, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline" }}>
             <span style={{ color: STATUS.paid.color }}>{money(monthPaid)} paid</span>
             <span style={{ color: STATUS.not_paid.color }}>{money(monthNotPaid)} not paid</span>
             <span style={{ color: STATUS.pending.color }}>{money(monthPending)} pending</span>
-            {monthDebit > 0 && <span style={{ color: STATUS.debit_pending.color }}>{money(monthDebit)} debit pending</span>}
-            <span style={{ color: "var(--ink)", fontWeight: 700 }}>{money(monthTotal)} total</span>
+            <span style={{ color: "var(--ink)" }}>{money(monthTotal)} total</span>
           </div>
         </div>
 
