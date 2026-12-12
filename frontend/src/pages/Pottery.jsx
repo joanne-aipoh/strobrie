@@ -340,7 +340,7 @@ export default function Pottery() {
           <p style={{ color: SOFT, fontSize: 14.5, lineHeight: 1.6, margin: "0 0 14px" }}>
             A few pieces thrown, carved and kiln-fired right here — the kind of thing you'll take home.
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
             {["pottery-1.jpg", "pottery-2.jpg", "pottery-3.jpg", "pottery-4.jpg"].map((src, i) => (
               <img
                 key={src}
