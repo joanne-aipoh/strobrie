@@ -74,7 +74,7 @@ function PosShell() {
               </button>
             )}
             <button className="link-btn" onClick={logout}>
-              Switch user
+              Log out
             </button>
             {isFlowHost && (
               <a className="link-btn" href={MAIN_SITE_URL}>

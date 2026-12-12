@@ -266,6 +266,40 @@ export default function Reports() {
         ))}
       </div>
 
+      <div className="panel">
+        <h3>Payment type — {periodLabel}</h3>
+        {payEntries.length === 0 ? (
+          <div className="empty-note">No sales in this period.</div>
+        ) : (
+          <table className="log-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th style={{ textAlign: "right" }}>Transactions</th>
+                <th style={{ textAlign: "right" }}>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payEntries.map(([method, amt, count]) => (
+                <tr key={method}>
+                  <td>{method}</td>
+                  <td style={{ textAlign: "right" }}>{count}</td>
+                  <td style={{ textAlign: "right" }}>{fmt(amt)}</td>
+                </tr>
+              ))}
+              <tr style={{ fontWeight: 700, borderTop: "2px solid var(--line)" }}>
+                <td>Total</td>
+                <td style={{ textAlign: "right" }}>{periodSales.length}</td>
+                <td style={{ textAlign: "right" }}>{fmt(periodTotal)}</td>
+              </tr>
+            </tbody>
+          </table>
+        )}
+        <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 8 }}>
+          Till sales only (voided sales excluded). Pottery is paid via Paystack and isn't included here.
+        </div>
+      </div>
+
       <div className="metric-grid">
         <div className="metric-card">
           <div className="label">{periodLabel} sales</div>
@@ -315,40 +349,6 @@ export default function Reports() {
             </div>
           ))
         )}
-      </div>
-
-      <div className="panel">
-        <h3>Payment type — {periodLabel}</h3>
-        {payEntries.length === 0 ? (
-          <div className="empty-note">No sales in this period.</div>
-        ) : (
-          <table className="log-table">
-            <thead>
-              <tr>
-                <th>Method</th>
-                <th style={{ textAlign: "right" }}>Transactions</th>
-                <th style={{ textAlign: "right" }}>Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payEntries.map(([method, amt, count]) => (
-                <tr key={method}>
-                  <td>{method}</td>
-                  <td style={{ textAlign: "right" }}>{count}</td>
-                  <td style={{ textAlign: "right" }}>{fmt(amt)}</td>
-                </tr>
-              ))}
-              <tr style={{ fontWeight: 700, borderTop: "2px solid var(--line)" }}>
-                <td>Total</td>
-                <td style={{ textAlign: "right" }}>{periodSales.length}</td>
-                <td style={{ textAlign: "right" }}>{fmt(periodTotal)}</td>
-              </tr>
-            </tbody>
-          </table>
-        )}
-        <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 8 }}>
-          Till sales only (voided sales excluded). Pottery is paid via Paystack and isn't included here.
-        </div>
       </div>
 
       <div className="panel">

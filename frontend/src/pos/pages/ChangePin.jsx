@@ -105,7 +105,7 @@ export function ForcePinChange() {
           </p>
           <ChangePinForm forced />
           <button className="link-btn" style={{ marginTop: 12 }} onClick={logout}>
-            Cancel and switch user
+            Cancel and log out
           </button>
         </div>
       </div>
