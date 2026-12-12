@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePosAuth } from "../PosAuthContext.jsx";
-import { posApi } from "../posApi.js";
+import { posApi, PAYMENT_METHODS } from "../posApi.js";
 
 function fmt(n) {
   return "₦" + Math.round(n).toLocaleString();
@@ -137,6 +137,18 @@ export default function Reports() {
   });
   const maxCat = Math.max(1, ...Object.values(catTotals));
   const catEntries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+  // Till take split by how it was paid, for end-of-day cross-checking.
+  // Non-voided sales only; keep the known methods in order, append any others.
+  const payTotals = {};
+  const payCounts = {};
+  periodSales.forEach((s) => {
+    const key = s.payment_method || "Unknown";
+    payTotals[key] = (payTotals[key] || 0) + s.total;
+    payCounts[key] = (payCounts[key] || 0) + 1;
+  });
+  const payOrder = [...PAYMENT_METHODS, ...Object.keys(payTotals).filter((k) => !PAYMENT_METHODS.includes(k))];
+  const payEntries = payOrder.filter((k) => payTotals[k]).map((k) => [k, payTotals[k], payCounts[k]]);
 
   // All sales (incl. voided, shown struck-through) within the period, newest
   // first, capped so a long "All time" list doesn't render thousands of rows.
@@ -303,6 +315,40 @@ export default function Reports() {
             </div>
           ))
         )}
+      </div>
+
+      <div className="panel">
+        <h3>Payment type — {periodLabel}</h3>
+        {payEntries.length === 0 ? (
+          <div className="empty-note">No sales in this period.</div>
+        ) : (
+          <table className="log-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th style={{ textAlign: "right" }}>Transactions</th>
+                <th style={{ textAlign: "right" }}>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payEntries.map(([method, amt, count]) => (
+                <tr key={method}>
+                  <td>{method}</td>
+                  <td style={{ textAlign: "right" }}>{count}</td>
+                  <td style={{ textAlign: "right" }}>{fmt(amt)}</td>
+                </tr>
+              ))}
+              <tr style={{ fontWeight: 700, borderTop: "2px solid var(--line)" }}>
+                <td>Total</td>
+                <td style={{ textAlign: "right" }}>{periodSales.length}</td>
+                <td style={{ textAlign: "right" }}>{fmt(periodTotal)}</td>
+              </tr>
+            </tbody>
+          </table>
+        )}
+        <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 8 }}>
+          Till sales only (voided sales excluded). Pottery is paid via Paystack and isn't included here.
+        </div>
       </div>
 
       <div className="panel">
