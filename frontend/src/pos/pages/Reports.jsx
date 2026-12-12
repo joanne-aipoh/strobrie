@@ -80,6 +80,7 @@ function periodEnd(key) {
 export default function Reports() {
   const { currentStaff, isManager } = usePosAuth();
   const [period, setPeriod] = useState("today");
+  const [day, setDay] = useState(""); // a specific day (yyyy-mm-dd) when period === "day"
   const [sales, setSales] = useState(null);
   const [waste, setWaste] = useState(null);
   const [customers, setCustomers] = useState(null);
@@ -110,9 +111,15 @@ export default function Reports() {
   const staffName = (id) => staffList.find((s) => s.id === id)?.name || "—";
   const customerName = (id) => (id ? customers.find((c) => c.id === id)?.name || "—" : "—");
 
-  const startDate = periodStart(period);
-  const endDate = periodEnd(period);
-  const periodLabel = PERIODS.find((p) => p.key === period)?.label || "";
+  const usingDay = period === "day" && day;
+  const dayDate = usingDay ? new Date(day + "T00:00:00") : null;
+  const startDate = usingDay ? dayDate : periodStart(period);
+  const endDate = usingDay
+    ? new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate() + 1)
+    : periodEnd(period);
+  const periodLabel = usingDay
+    ? dayDate.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })
+    : PERIODS.find((p) => p.key === period)?.label || "";
   const inPeriod = (ts) => {
     const t = new Date(ts);
     return t >= startDate && (endDate === null || t < endDate);
@@ -264,6 +271,23 @@ export default function Reports() {
             {p.label}
           </button>
         ))}
+        <input
+          type="date"
+          value={day}
+          max={new Date().toLocaleDateString("en-CA")}
+          onChange={(e) => { setDay(e.target.value); setPeriod(e.target.value ? "day" : "today"); }}
+          title="Pick a specific day"
+          style={{
+            padding: "5px 12px",
+            borderRadius: 999,
+            border: `1px solid ${usingDay ? "var(--rust)" : "rgba(0,0,0,0.15)"}`,
+            background: usingDay ? "var(--rust)" : "transparent",
+            color: usingDay ? "#fff" : "var(--ink)",
+            fontWeight: usingDay ? 700 : 500,
+            fontFamily: "inherit",
+            fontSize: "inherit",
+          }}
+        />
       </div>
 
       <div className="panel">
