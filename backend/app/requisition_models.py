@@ -9,11 +9,10 @@ from .database import Base
 
 class Requisition(Base):
     """An OPEX purchase requisition — modelled on the 'Strobrie OPEX Requisition'
-    sheet, with an approval step: staff raise a request, a manager approves (or
-    declines), then it's marked paid with the bank it was paid from.
+    sheet. Each row tracks a purchase and its payment status, matching the
+    sheet's Payment Status column.
 
-    status: pending (raised, awaiting approval) -> approved -> debit_pending ->
-    paid, or declined.
+    status: not_paid / pending / debit_pending / paid.
     """
 
     __tablename__ = "requisitions"
