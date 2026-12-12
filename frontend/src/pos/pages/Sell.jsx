@@ -230,7 +230,7 @@ function receiptHTML(r) {
     <div class="hr"></div>
     ${items}
     <div class="hr"></div>
-    ${r.discount > 0 ? `<div class="row"><span>Subtotal</span><span>${fmt(r.subtotal)}</span></div><div class="row"><span>Loyalty discount</span><span>-${fmt(r.discount)}</span></div>` : ""}
+    ${r.discount > 0 ? `<div class="row"><span>Subtotal</span><span>${fmt(r.subtotal)}</span></div><div class="row"><span>Discount</span><span>-${fmt(r.discount)}</span></div>` : ""}
     <div class="row total"><span>Total</span><span>${fmt(r.total)}</span></div>
     <div class="row small"><span>Tax inc. ${VAT_RATE}%</span><span>${fmt(tax)}</span></div>
     ${r.bill
@@ -404,6 +404,7 @@ export default function Sell() {
   const [attachedCustomer, setAttachedCustomer] = useState(null);
   const [custSuggestions, setCustSuggestions] = useState([]); // live matches as the waitress types
   const [redeemPoints, setRedeemPoints] = useState("");
+  const [discountPercent, setDiscountPercent] = useState(0); // manual % off (excl. delivery)
   const [newCustName, setNewCustName] = useState("");
   const [custFormError, setCustFormError] = useState("");
 
@@ -657,9 +658,14 @@ export default function Sell() {
   }
 
   const subtotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+  // Manual % discount — off food/drink only, never the (outsourced) delivery fee.
+  const deliveryTotal = cart.filter(isDeliveryLine).reduce((s, c) => s + c.price * c.qty, 0);
+  const pct = Math.max(0, Math.min(100, Number(discountPercent) || 0));
+  const manualDiscount = Math.round((subtotal - deliveryTotal) * pct / 100);
   const requestedRedeem = parseInt(redeemPoints) || 0;
   const cappedRedeem = attachedCustomer ? Math.max(0, Math.min(requestedRedeem, attachedCustomer.points)) : 0;
-  const discount = attachedCustomer ? Math.min(cappedRedeem * NAIRA_PER_POINT_REDEEM, subtotal) : 0;
+  const loyaltyDiscount = attachedCustomer ? Math.min(cappedRedeem * NAIRA_PER_POINT_REDEEM, subtotal - manualDiscount) : 0;
+  const discount = manualDiscount + loyaltyDiscount; // total, used everywhere below
   const finalTotal = subtotal - discount;
 
   // Print the current (in-progress) order: kitchen ticket or customer receipt.
@@ -805,7 +811,7 @@ export default function Sell() {
           // emphasised amount due last (VAT already included in the prices).
           row("Subtotal", billMoney(subtotal), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
           if (discount > 0) {
-            row("Loyalty discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
+            row("Discount", "−" + billMoney(discount), { font: `${13 * s}px Georgia, serif`, color: "#7a8a5e", lh: 18 * s, rightFont: `${13 * s}px ${SANS}` });
           }
           const billTax = Math.round((finalTotal * VAT_RATE) / (100 + VAT_RATE));
           row(`Tax inc. ${VAT_RATE}%`, billMoney(billTax), { font: `${13 * s}px Georgia, serif`, color: "#8a6f5e", lh: 20 * s, rightFont: `${13 * s}px ${SANS}` });
@@ -974,6 +980,7 @@ export default function Sell() {
     setPayMethod("");
     setOrderNote("");
     setSavedFlash("");
+    setDiscountPercent(0);
     detachCustomer();
   }
 
@@ -1057,6 +1064,7 @@ export default function Sell() {
     setPayMethod("");
     setOrderNote("");
     setSavedFlash("");
+    setDiscountPercent(0);
     detachCustomer();
   }
 
@@ -1231,6 +1239,7 @@ export default function Sell() {
         items: cartToLines(),
         customer_id: attachedCustomer?.id ?? null,
         redeem_points: navigator.onLine ? cappedRedeem : 0,
+        discount_percent: pct,
       };
 
       let sale;
@@ -1695,16 +1704,50 @@ export default function Sell() {
           />
         )}
 
+        <div style={{ display: "flex", alignItems: "center", gap: 6, paddingTop: 8, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 12.5, color: "var(--ink-soft)", marginRight: 2 }}>Discount</span>
+          {[0, 5, 10, 15, 20].map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setDiscountPercent(p)}
+              style={{
+                padding: "4px 10px", fontSize: 13, borderRadius: 8, cursor: "pointer",
+                border: "1px solid " + (pct === p ? "var(--rust)" : "var(--line)"),
+                background: pct === p ? "var(--rust)" : "#fff",
+                color: pct === p ? "#fff" : "var(--ink)", fontWeight: pct === p ? 700 : 400,
+              }}
+            >
+              {p === 0 ? "None" : `${p}%`}
+            </button>
+          ))}
+          <input
+            type="number" min="0" max="100"
+            value={discountPercent || ""}
+            onChange={(e) => setDiscountPercent(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+            placeholder="%"
+            style={{ width: 56, padding: "4px 8px", fontSize: 13, border: "1px solid var(--line)", borderRadius: 8 }}
+          />
+        </div>
+
         {discount > 0 ? (
           <>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--ink-soft)", paddingTop: 8 }}>
               <span>Subtotal</span>
               <span>{fmt(subtotal)}</span>
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--sage)" }}>
-              <span>Loyalty discount</span>
-              <span>-{fmt(discount)}</span>
-            </div>
+            {manualDiscount > 0 && (
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--sage)" }}>
+                <span>Discount ({pct}%)</span>
+                <span>-{fmt(manualDiscount)}</span>
+              </div>
+            )}
+            {loyaltyDiscount > 0 && (
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--sage)" }}>
+                <span>Loyalty discount</span>
+                <span>-{fmt(loyaltyDiscount)}</span>
+              </div>
+            )}
             <div className="cart-total">
               <span>Total</span>
               <span>{fmt(finalTotal)}</span>
@@ -1913,7 +1956,7 @@ export default function Sell() {
               </div>
               {discount > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#7a8a5e", marginBottom: 7 }}>
-                  <span>Loyalty discount</span><span>−{billMoney(discount)}</span>
+                  <span>Discount</span><span>−{billMoney(discount)}</span>
                 </div>
               )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#8a6f5e", marginBottom: 7 }}>

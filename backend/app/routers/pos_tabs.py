@@ -127,6 +127,7 @@ def settle_tab(tab_id: int, payload: pos_schemas.TabSettle, db: Session = Depend
         payload.payment_method,
         payload.redeem_points,
         tab.ingredient_deductions,
+        discount_percent=payload.discount_percent,
     )
     db.flush()
 

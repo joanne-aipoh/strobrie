@@ -229,7 +229,7 @@ export function encodeReceipt(r, cafe, vatRate) {
   b.line(RULE);
   if (r.discount > 0) {
     b.line(twoCol("Subtotal", money(r.subtotal)));
-    b.line(twoCol("Loyalty discount", "-" + money(r.discount)));
+    b.line(twoCol("Discount", "-" + money(r.discount)));
   }
   b.size(SIZE_2H);
   b.bold(true);

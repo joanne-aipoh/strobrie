@@ -35,8 +35,10 @@ def build_sale(
     payment_method: str,
     redeem_points: int,
     deductions: dict,
+    discount_percent: int = 0,
 ) -> pos_models.Sale:
-    """Turn priced lines into a recorded Sale, applying loyalty.
+    """Turn priced lines into a recorded Sale, applying a manual % discount
+    then loyalty.
 
     Stock is *not* touched here — the caller has already moved it (a walk-in
     sale moves it now, a tab moved it when it was opened), and `deductions` is
@@ -44,13 +46,17 @@ def build_sale(
     """
     subtotal = sum(line.price * line.qty for line in items)
     delivery_amount = sum(line.price * line.qty for line in items if (line.category or "") == DELIVERY_CATEGORY)
-    discount = 0
+    # Manual % discount — off food/drink only, never the outsourced delivery fee.
+    pct = max(0, min(100, discount_percent or 0))
+    manual_discount = round((subtotal - delivery_amount) * pct / 100)
     points_redeemed = 0
+    loyalty_discount = 0
     if customer is not None:
         points_redeemed = max(0, min(redeem_points, customer.points))
-        discount = min(points_redeemed * NAIRA_PER_POINT_REDEEM, subtotal)
+        loyalty_discount = min(points_redeemed * NAIRA_PER_POINT_REDEEM, subtotal - manual_discount)
+    discount = manual_discount + loyalty_discount
     total = subtotal - discount
-    # Earn on the eligible spend only — delivery is excluded (outsourced).
+    # Earn on the eligible spend only — delivery and discounts excluded.
     points_earned = max(0, (subtotal - delivery_amount) - discount) // NAIRA_PER_POINT_EARNED
 
     sale = pos_models.Sale(
@@ -117,7 +123,8 @@ def charge(payload: pos_schemas.ChargeRequest, db: Session = Depends(get_db)):
         deductions = pos_stock.take_stock(db, payload.items)
 
     sale = build_sale(
-        db, staff, customer, payload.items, payload.payment_method, redeem_points, deductions
+        db, staff, customer, payload.items, payload.payment_method, redeem_points, deductions,
+        discount_percent=payload.discount_percent,
     )
     sale.offline = payload.offline
     sale.client_uuid = payload.client_uuid

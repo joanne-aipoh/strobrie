@@ -109,6 +109,7 @@ class ChargeRequest(BaseModel):
     items: list[CartLine] = Field(min_length=1)
     customer_id: int | None = None
     redeem_points: int = 0
+    discount_percent: int = Field(default=0, ge=0, le=100)  # manual % off (excl. delivery)
     # Offline till: present only on sales rung up while the device had no
     # connection and now being synced. client_uuid makes the sync idempotent;
     # client_timestamp preserves the real sale time; offline=True records the
@@ -206,6 +207,7 @@ class TabSettle(BaseModel):
     items: list[CartLine] = Field(min_length=1)
     customer_id: int | None = None
     redeem_points: int = 0
+    discount_percent: int = Field(default=0, ge=0, le=100)
 
 
 class TabSplit(BaseModel):
