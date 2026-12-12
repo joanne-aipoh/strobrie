@@ -36,6 +36,15 @@ function todayIso() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+function thisMonthKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function shiftMonth(key, delta) {
+  const [y, m] = key.split("-").map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 
 const BLANK = {
   date: "", requested_by: "", vendor_name: "", description: "",
@@ -52,6 +61,7 @@ export default function Requisitions() {
   const [busy, setBusy] = useState(false);
   const [confirmingId, setConfirmingId] = useState(null);
   const [openId, setOpenId] = useState(null); // row whose detail/actions are expanded
+  const [month, setMonth] = useState(thisMonthKey()); // which month is in view
 
   function load() {
     return posApi.requisitions().then(setRows).catch((e) => setError(e.message));
@@ -141,8 +151,18 @@ export default function Requisitions() {
       const k = (r.date || "").slice(0, 7);
       (m[k] = m[k] || []).push(r);
     });
-    return Object.entries(m).sort((a, b) => b[0].localeCompare(a[0]));
+    return m;
   }, [rows]);
+
+  const monthItems = useMemo(() => {
+    const list = (byMonth[month] || []).slice();
+    list.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id - a.id);
+    return list;
+  }, [byMonth, month]);
+  const monthTotal = monthItems.reduce((s, r) => s + (r.total_price || 0), 0);
+  const monthPaid = monthItems
+    .filter((r) => r.status === "paid")
+    .reduce((s, r) => s + (r.total_price || 0), 0);
 
   const outstanding = (rows || []).filter((r) => r.status !== "paid").length;
 
@@ -190,95 +210,97 @@ export default function Requisitions() {
         )}
       </div>
 
-      {byMonth.length === 0 ? (
-        <div className="panel"><div className="empty-note">No requisitions yet.</div></div>
-      ) : (
-        byMonth.map(([mk, items]) => {
-          const total = items.reduce((s, r) => s + (r.total_price || 0), 0);
-          const paid = items.filter((r) => r.status === "paid").reduce((s, r) => s + (r.total_price || 0), 0);
-          return (
-            <div className="panel" key={mk}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
-                <h3 style={{ margin: 0 }}>{monthLabel(mk)}</h3>
-                <span style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>
-                  {money(paid)} paid · {money(total)} total
-                </span>
-              </div>
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ color: "var(--ink-soft)", textAlign: "left" }}>
-                      <th style={th}>Date</th>
-                      <th style={th}>Vendor</th>
-                      <th style={th}>Description</th>
-                      <th style={{ ...th, textAlign: "right" }}>Amount</th>
-                      <th style={{ ...th, textAlign: "center" }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((r) => {
-                      const st = STATUS[r.status] || STATUS.not_paid;
-                      const open = openId === r.id;
-                      return (
-                        <Fragment key={r.id}>
-                          <tr style={{ background: open ? "var(--cream-2)" : "transparent" }}>
-                            <td style={{ ...td, whiteSpace: "nowrap", cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{fmtShort(r.date)}</td>
-                            <td style={{ ...td, cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{r.vendor_name || "—"}</td>
-                            <td style={{ ...td, cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{r.description}</td>
-                            <td style={{ ...td, textAlign: "right", fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }} onClick={() => { setOpenId(open ? null : r.id); setConfirmingId(null); }}>{money(r.total_price)}</td>
-                            <td style={{ ...td, textAlign: "center" }}>
-                              <select
-                                value={STATUS[r.status] ? r.status : "not_paid"}
-                                onChange={(e) => setStatus(r, e.target.value)}
-                                style={{ border: "none", borderRadius: 999, padding: "3px 6px", fontSize: 11, fontWeight: 700, background: st.bg, color: st.color, cursor: "pointer", appearance: "none", textAlign: "center" }}
-                              >
-                                {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
-                              </select>
-                            </td>
-                          </tr>
-                          {open && (
-                            <tr>
-                              <td colSpan={5} style={{ padding: "4px 6px 10px", borderBottom: "1px solid var(--line)", background: "var(--cream-2)" }}>
-                                <div style={{ fontSize: 12, color: "var(--ink-soft)", marginBottom: 6 }}>
-                                  ERF #{r.id}
-                                  {r.requested_by ? ` · ${r.requested_by}` : ""}
-                                  {r.status === "paid" && r.paid_date ? ` · paid ${fmtDate(r.paid_date)}` : ""}
-                                  {r.notes ? ` · “${r.notes}”` : ""}
-                                </div>
-                                {confirmingId === r.id ? (
-                                  <div style={{ fontSize: 12.5 }}>
-                                    Delete this requisition?{" "}
-                                    <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => remove(r.id)}>Yes</button>{"  "}
-                                    <button className="link-btn" onClick={() => setConfirmingId(null)}>No</button>
-                                  </div>
-                                ) : (
-                                  <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                                    {r.status === "paid" && (
-                                      <label style={{ fontSize: 12.5, color: "var(--ink-soft)", display: "flex", gap: 6, alignItems: "center" }}>
-                                        Paid from:
-                                        <select value={r.paid_from || ""} onChange={(e) => setPaidFrom(r, e.target.value)} style={{ ...field, width: "auto", padding: "4px 8px" }}>
-                                          <option value="">—</option>
-                                          {BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
-                                        </select>
-                                      </label>
-                                    )}
-                                    <button className="link-btn" onClick={() => openEdit(r)}>Edit</button>
-                                    <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(r.id)}>Delete</button>
-                                  </div>
+      <div className="panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <button className="link-btn" style={{ fontSize: 20, lineHeight: 1, padding: "0 8px" }} aria-label="Previous month"
+              onClick={() => { setMonth(shiftMonth(month, -1)); setOpenId(null); setConfirmingId(null); }}>‹</button>
+            <h3 style={{ margin: 0, minWidth: 148, textAlign: "center" }}>{monthLabel(month)}</h3>
+            <button className="link-btn" style={{ fontSize: 20, lineHeight: 1, padding: "0 8px" }} aria-label="Next month"
+              onClick={() => { setMonth(shiftMonth(month, 1)); setOpenId(null); setConfirmingId(null); }}>›</button>
+          </div>
+          <span style={{ fontSize: 12.5, color: "var(--ink-soft)", textAlign: "right" }}>
+            {money(monthPaid)} paid · {money(monthTotal)} total
+          </span>
+        </div>
+
+        {monthItems.length === 0 ? (
+          <div className="empty-note">No requisitions in {monthLabel(month)}.</div>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr style={{ color: "var(--ink-soft)", textAlign: "left" }}>
+                  <th style={th}>Date</th>
+                  <th style={th}>Vendor</th>
+                  <th style={th}>Description</th>
+                  <th style={{ ...th, textAlign: "right" }}>Amount</th>
+                  <th style={{ ...th, textAlign: "center" }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthItems.map((r) => {
+                  const st = STATUS[r.status] || STATUS.not_paid;
+                  const open = openId === r.id;
+                  const toggle = () => { setOpenId(open ? null : r.id); setConfirmingId(null); };
+                  return (
+                    <Fragment key={r.id}>
+                      <tr style={{ background: open ? "var(--cream-2)" : "transparent" }}>
+                        <td style={{ ...td, whiteSpace: "nowrap", cursor: "pointer" }} onClick={toggle}>{fmtShort(r.date)}</td>
+                        <td style={{ ...td, cursor: "pointer" }} onClick={toggle}>{r.vendor_name || "—"}</td>
+                        <td style={{ ...td, cursor: "pointer" }} onClick={toggle}>{r.description}</td>
+                        <td style={{ ...td, textAlign: "right", fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }} onClick={toggle}>{money(r.total_price)}</td>
+                        <td style={{ ...td, textAlign: "center" }}>
+                          <select
+                            value={STATUS[r.status] ? r.status : "not_paid"}
+                            onChange={(e) => setStatus(r, e.target.value)}
+                            style={{ border: "none", borderRadius: 999, padding: "3px 6px", fontSize: 11, fontWeight: 700, background: st.bg, color: st.color, cursor: "pointer", appearance: "none", textAlign: "center" }}
+                          >
+                            {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+                          </select>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr>
+                          <td colSpan={5} style={{ padding: "4px 6px 10px", borderBottom: "1px solid var(--line)", background: "var(--cream-2)" }}>
+                            <div style={{ fontSize: 12, color: "var(--ink-soft)", marginBottom: 6 }}>
+                              ERF #{r.id}
+                              {r.requested_by ? ` · ${r.requested_by}` : ""}
+                              {r.status === "paid" && r.paid_date ? ` · paid ${fmtDate(r.paid_date)}` : ""}
+                              {r.notes ? ` · “${r.notes}”` : ""}
+                            </div>
+                            {confirmingId === r.id ? (
+                              <div style={{ fontSize: 12.5 }}>
+                                Delete this requisition?{" "}
+                                <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => remove(r.id)}>Yes</button>{"  "}
+                                <button className="link-btn" onClick={() => setConfirmingId(null)}>No</button>
+                              </div>
+                            ) : (
+                              <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                                {r.status === "paid" && (
+                                  <label style={{ fontSize: 12.5, color: "var(--ink-soft)", display: "flex", gap: 6, alignItems: "center" }}>
+                                    Paid from:
+                                    <select value={r.paid_from || ""} onChange={(e) => setPaidFrom(r, e.target.value)} style={{ ...field, width: "auto", padding: "4px 8px" }}>
+                                      <option value="">—</option>
+                                      {BANKS.map((b) => <option key={b} value={b}>{b}</option>)}
+                                    </select>
+                                  </label>
                                 )}
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          );
-        })
-      )}
+                                <button className="link-btn" onClick={() => openEdit(r)}>Edit</button>
+                                <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(r.id)}>Delete</button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </>
   );
 }
