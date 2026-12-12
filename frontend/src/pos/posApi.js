@@ -87,6 +87,11 @@ export const posApi = {
   setRequisitionStatus: (id, data) => request(`/api/pos/requisitions/${id}/status`, { method: "PATCH", body: JSON.stringify(data) }),
   deleteRequisition: (id) => request(`/api/pos/requisitions/${id}`, { method: "DELETE" }),
 
+  // cash drawer
+  cashMovements: () => request("/api/pos/cash/movements"),
+  addCashMovement: (data) => request("/api/pos/cash/movements", { method: "POST", body: JSON.stringify(data) }),
+  deleteCashMovement: (id) => request(`/api/pos/cash/movements/${id}`, { method: "DELETE" }),
+
   // pottery self-booking
   potteryOverview: () => request("/api/pos/pottery/overview"),
   potteryBookings: () => request("/api/pos/pottery/bookings"),

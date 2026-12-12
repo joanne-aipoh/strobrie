@@ -6,10 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from . import models, pos_models, pottery_models, requisition_models, shop_models, space_models
+from . import cash_models, models, pos_models, pottery_models, requisition_models, shop_models, space_models
 from .database import Base, engine
 from .routers import (
     bookings,
+    cash,
     contact,
     events,
     events_public,
@@ -68,6 +69,7 @@ app.include_router(pottery.public_router)
 app.include_router(pottery.admin_router)
 app.include_router(space_bookings.admin_router)
 app.include_router(requisitions.admin_router)
+app.include_router(cash.admin_router)
 app.include_router(shop_products.router)
 app.include_router(shop_orders.router)
 
