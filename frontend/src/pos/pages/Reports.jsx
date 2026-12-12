@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toBlob } from "html-to-image";
 import { usePosAuth } from "../PosAuthContext.jsx";
 import { posApi, PAYMENT_METHODS } from "../posApi.js";
 
@@ -87,6 +88,32 @@ export default function Reports() {
   const [staffList, setStaffList] = useState(null);
   const [pottery, setPottery] = useState(null);
   const [cashMoves, setCashMoves] = useState(null);
+  const summaryRef = useRef(null);
+  const [savingImg, setSavingImg] = useState(false);
+
+  async function downloadSummary() {
+    const node = summaryRef.current;
+    if (!node || savingImg) return;
+    setSavingImg(true);
+    try {
+      const opts = { pixelRatio: 2, backgroundColor: "#ffffff", filter: (n) => n?.dataset?.capture !== "skip" };
+      await toBlob(node, opts); // prime style inlining
+      const blob = await toBlob(node, opts);
+      if (!blob) throw new Error("no image produced");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `strobrie-payment-summary-${reportDate.replace(/[^0-9A-Za-z]+/g, "-")}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (e) {
+      alert("Couldn't save the image: " + e.message);
+    } finally {
+      setSavingImg(false);
+    }
+  }
 
   async function loadAll() {
     const [s, w, c, st, pt, cm] = await Promise.all([
@@ -320,9 +347,16 @@ export default function Reports() {
         />
       </div>
 
-      <div className="panel">
-        <h3 style={{ marginBottom: 2 }}>Payment Summary — {periodLabel}</h3>
-        <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 }}>{reportDate}</div>
+      <div className="panel" ref={summaryRef}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+          <div>
+            <h3 style={{ marginBottom: 2 }}>Payment Summary — {periodLabel}</h3>
+            <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10 }}>{reportDate}</div>
+          </div>
+          <button data-capture="skip" className="link-btn" onClick={downloadSummary} disabled={savingImg}>
+            {savingImg ? "Saving…" : "Download image"}
+          </button>
+        </div>
         {payEntries.length === 0 ? (
           <div className="empty-note">No sales in this period.</div>
         ) : (
