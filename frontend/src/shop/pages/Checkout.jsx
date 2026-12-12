@@ -86,7 +86,7 @@ export default function Checkout() {
   const [form, setForm] = useState(loadDraft);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
-  const [loyalty, setLoyalty] = useState({ status: "idle", points: 0, nairaPerPoint: 1, error: "" });
+  const [loyalty, setLoyalty] = useState({ status: "idle", points: 0, nairaPerPoint: 1, minRedeem: 0, error: "" });
 
   useEffect(() => {
     if (!items.length) return;
@@ -114,7 +114,7 @@ export default function Checkout() {
     setLoyalty({ status: "checking", points: 0, nairaPerPoint: 1, error: "" });
     try {
       const result = await shopApi.lookupLoyaltyPoints(form.loyalty_phone.trim());
-      setLoyalty({ status: "found", points: result.points, nairaPerPoint: result.naira_per_point, error: "" });
+      setLoyalty({ status: "found", points: result.points, nairaPerPoint: result.naira_per_point, minRedeem: result.min_redeem || 0, error: "" });
     } catch (err) {
       setLoyalty({ status: "not-found", points: 0, nairaPerPoint: 1, error: err.message });
     }
@@ -127,7 +127,8 @@ export default function Checkout() {
   // Cakes, cheesecakes AND cupcakes are made to order and need 48 hours' notice.
   const needsLeadTime = items.some(needs48hNotice);
 
-  const redeemPoints = loyalty.status === "found" ? Math.max(0, Math.min(Number(form.redeem_points) || 0, loyalty.points)) : 0;
+  const canRedeem = loyalty.status === "found" && loyalty.points >= loyalty.minRedeem;
+  const redeemPoints = canRedeem ? Math.max(0, Math.min(Number(form.redeem_points) || 0, loyalty.points)) : 0;
   const discount = Math.min(redeemPoints * loyalty.nairaPerPoint, subtotal);
   const deliveryFee =
     form.fulfillment_method === "delivery" ? deliveryFeeFor(deliveryMethod, form.delivery_area) : 0;
@@ -492,22 +493,28 @@ export default function Checkout() {
                   <p className="form-note" style={{ margin: "0 0 6px" }}>
                     {loyalty.points} points available (₦{loyalty.nairaPerPoint} off per point).
                   </p>
-                  <input
-                    type="number"
-                    min="0"
-                    max={loyalty.points}
-                    placeholder="Points to redeem"
-                    value={form.redeem_points}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      if (raw === "") {
-                        setForm({ ...form, redeem_points: "" });
-                        return;
-                      }
-                      const clamped = Math.max(0, Math.min(Number(raw) || 0, loyalty.points));
-                      setForm({ ...form, redeem_points: String(clamped) });
-                    }}
-                  />
+                  {canRedeem ? (
+                    <input
+                      type="number"
+                      min="0"
+                      max={loyalty.points}
+                      placeholder="Points to redeem"
+                      value={form.redeem_points}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === "") {
+                          setForm({ ...form, redeem_points: "" });
+                          return;
+                        }
+                        const clamped = Math.max(0, Math.min(Number(raw) || 0, loyalty.points));
+                        setForm({ ...form, redeem_points: String(clamped) });
+                      }}
+                    />
+                  ) : (
+                    <p className="form-note" style={{ margin: 0 }}>
+                      Redeeming unlocks at {loyalty.minRedeem.toLocaleString()} points — keep earning, you're {(loyalty.minRedeem - loyalty.points).toLocaleString()} away.
+                    </p>
+                  )}
                 </div>
               )}
               {loyalty.status === "not-found" && <p className="form-error">{loyalty.error}</p>}

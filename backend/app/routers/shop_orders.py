@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .. import delivery_fees, email_utils, meta_capi, paystack, pos_models, shop_models, shop_schemas
 from ..database import get_db
-from .pos_sales import NAIRA_PER_POINT_EARNED, NAIRA_PER_POINT_REDEEM
+from .pos_sales import MIN_REDEEM_POINTS, NAIRA_PER_POINT_EARNED, NAIRA_PER_POINT_REDEEM
 
 router = APIRouter(prefix="/api/shop", tags=["shop-orders"])
 
@@ -72,7 +72,7 @@ def loyalty_points(phone: str, db: Session = Depends(get_db)):
     customer = db.query(pos_models.LoyaltyCustomer).filter(pos_models.LoyaltyCustomer.phone == phone.strip()).first()
     if customer is None:
         raise HTTPException(status_code=404, detail="No loyalty account with that phone number")
-    return shop_schemas.LoyaltyPointsOut(points=customer.points, naira_per_point=NAIRA_PER_POINT_REDEEM)
+    return shop_schemas.LoyaltyPointsOut(points=customer.points, naira_per_point=NAIRA_PER_POINT_REDEEM, min_redeem=MIN_REDEEM_POINTS)
 
 
 # --- Build-your-box (e.g. cupcakes sold as individual flavors, boxed into a
@@ -298,7 +298,8 @@ def _build_order(payload: shop_schemas.OrderCreate, db: Session) -> shop_models.
         )
         if loyalty_customer is None:
             raise HTTPException(status_code=404, detail="No loyalty account with that phone number")
-        if payload.redeem_points > 0:
+        # Redemption only unlocks once the customer reaches the minimum balance.
+        if payload.redeem_points > 0 and loyalty_customer.points >= MIN_REDEEM_POINTS:
             points_redeemed = max(0, min(payload.redeem_points, loyalty_customer.points))
 
     delivery_method = payload.delivery_method if payload.fulfillment_method == "delivery" else None

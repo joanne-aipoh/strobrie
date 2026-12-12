@@ -180,6 +180,7 @@ class OrderOut(BaseModel):
 class LoyaltyPointsOut(BaseModel):
     points: int
     naira_per_point: int
+    min_redeem: int = 0
 
 
 class ShopSettingsOut(BaseModel):

@@ -34,6 +34,7 @@ function tabOf(item) {
   return item.category === "Coffee" ? coffeeTab(item.name) : item.category;
 }
 const NAIRA_PER_POINT_REDEEM = 1;
+const MIN_REDEEM_POINTS = 3000; // redeeming unlocks only at this balance
 
 function tabTotal(tab) {
   return tab.items.reduce((sum, i) => sum + i.price * i.qty, 0);
@@ -1578,8 +1579,8 @@ export default function Sell() {
                 type="number"
                 min="0"
                 max={attachedCustomer.points}
-                value={online ? redeemPoints : ""}
-                disabled={!online}
+                value={online && attachedCustomer.points >= MIN_REDEEM_POINTS ? redeemPoints : ""}
+                disabled={!online || attachedCustomer.points < MIN_REDEEM_POINTS}
                 onChange={(e) => {
                   const raw = e.target.value;
                   if (raw === "") {
@@ -1588,8 +1589,13 @@ export default function Sell() {
                   }
                   setRedeemPoints(String(Math.max(0, Math.min(Number(raw) || 0, attachedCustomer.points))));
                 }}
-                placeholder={online ? "0" : "unavailable offline"}
+                placeholder={!online ? "unavailable offline" : attachedCustomer.points < MIN_REDEEM_POINTS ? `unlocks at ${MIN_REDEEM_POINTS.toLocaleString()} pts` : "0"}
               />
+              {online && attachedCustomer.points < MIN_REDEEM_POINTS && (
+                <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
+                  Redeeming unlocks at {MIN_REDEEM_POINTS.toLocaleString()} pts — {(MIN_REDEEM_POINTS - attachedCustomer.points).toLocaleString()} to go. Still earning.
+                </div>
+              )}
               {!online && (
                 <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
                   Redeeming is off while offline — this sale still earns points.

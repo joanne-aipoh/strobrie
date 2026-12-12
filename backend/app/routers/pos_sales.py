@@ -11,8 +11,9 @@ router = APIRouter(prefix="/api/pos/sales", tags=["pos-sales"])
 
 # Earn rate: 1 point per ₦200 spent = 0.5%. Redeem rate: each point is worth
 # ₦1 off — points are just money, tracked as whole naira.
-NAIRA_PER_POINT_EARNED = 200
+NAIRA_PER_POINT_EARNED = 50  # ₦50 spent = 1 point (~2% back at 1 pt = ₦1)
 NAIRA_PER_POINT_REDEEM = 1
+MIN_REDEEM_POINTS = 3000  # customers can only start redeeming once they reach this
 # Delivery is outsourced (not café revenue), so it doesn't earn loyalty points.
 DELIVERY_CATEGORY = "Delivery"
 
@@ -51,7 +52,8 @@ def build_sale(
     manual_discount = round((subtotal - delivery_amount) * pct / 100)
     points_redeemed = 0
     loyalty_discount = 0
-    if customer is not None:
+    # Redemption only unlocks once the customer has reached the minimum balance.
+    if customer is not None and customer.points >= MIN_REDEEM_POINTS:
         points_redeemed = max(0, min(redeem_points, customer.points))
         loyalty_discount = min(points_redeemed * NAIRA_PER_POINT_REDEEM, subtotal - manual_discount)
     discount = manual_discount + loyalty_discount
