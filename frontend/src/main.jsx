@@ -24,6 +24,7 @@ import PosProducts from "./pos/pages/Products.jsx";
 import PosOrders from "./pos/pages/Orders.jsx";
 import PosPottery from "./pos/pages/Pottery.jsx";
 import PosSpaceRequests from "./pos/pages/SpaceRequests.jsx";
+import PosRequisitions from "./pos/pages/Requisitions.jsx";
 import ShopLayout from "./shop/ShopLayout.jsx";
 import Catalog from "./shop/pages/Catalog.jsx";
 import ProductDetail from "./shop/pages/ProductDetail.jsx";
@@ -132,6 +133,14 @@ createRoot(document.getElementById("root")).render(
             element={
               <PosOpsRoute>
                 <PosInventory />
+              </PosOpsRoute>
+            }
+          />
+          <Route
+            path="requisitions"
+            element={
+              <PosOpsRoute>
+                <PosRequisitions />
               </PosOpsRoute>
             }
           />
