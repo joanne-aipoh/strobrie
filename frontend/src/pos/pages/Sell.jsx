@@ -1712,7 +1712,7 @@ export default function Sell() {
 
         <div style={{ display: "flex", alignItems: "center", gap: 6, paddingTop: 8, flexWrap: "wrap" }}>
           <span style={{ fontSize: 12.5, color: "var(--ink-soft)", marginRight: 2 }}>Discount</span>
-          {[0, 5, 10, 15, 20].map((p) => (
+          {[0, 10, 15, 20].map((p) => (
             <button
               key={p}
               type="button"
