@@ -11,7 +11,12 @@
 //   - static assets -> stale-while-revalidate (serve cache fast, refresh in bg).
 //   - /api/ and cross-origin -> left to the network untouched.
 
-const CACHE = "flow-cache-v2";
+// __BUILD_ID__ is replaced at build time with the entry-bundle hash (see
+// vite.config.js). Every deploy that changes the app therefore ships a
+// byte-different service worker, so the browser detects an update and the app
+// shows its "Update available" prompt instead of running a stale cached build.
+const BUILD_ID = "__BUILD_ID__";
+const CACHE = "flow-cache-" + BUILD_ID;
 const SHELL = "/index.html";
 
 self.addEventListener("install", (event) => {
