@@ -1712,7 +1712,7 @@ export default function Sell() {
 
         <div style={{ display: "flex", alignItems: "center", gap: 6, paddingTop: 8, flexWrap: "wrap" }}>
           <span style={{ fontSize: 12.5, color: "var(--ink-soft)", marginRight: 2 }}>Discount</span>
-          {[0, 10, 15, 20].map((p) => (
+          {[0, 10, 15, 20, 50].map((p) => (
             <button
               key={p}
               type="button"
@@ -1727,13 +1727,6 @@ export default function Sell() {
               {p === 0 ? "None" : `${p}%`}
             </button>
           ))}
-          <input
-            type="number" min="0" max="100"
-            value={discountPercent || ""}
-            onChange={(e) => setDiscountPercent(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
-            placeholder="%"
-            style={{ width: 56, padding: "4px 8px", fontSize: 13, border: "1px solid var(--line)", borderRadius: 8 }}
-          />
         </div>
 
         {discount > 0 ? (
