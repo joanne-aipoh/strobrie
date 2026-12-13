@@ -76,6 +76,7 @@ def open_tab(payload: pos_schemas.TabCreate, db: Session = Depends(get_db)):
         label=payload.label.strip(),
         opened_by_staff_id=staff.id,
         customer_id=customer.id if customer else None,
+        discount_percent=payload.discount_percent,
         ingredient_deductions=pos_stock.take_stock(db, payload.items),
     )
     tab.items = [
@@ -99,6 +100,7 @@ def update_tab(tab_id: int, payload: pos_schemas.TabUpdate, db: Session = Depend
     _replace_items(db, tab, payload.items)
     tab.label = payload.label.strip()
     tab.customer_id = customer.id if customer else None
+    tab.discount_percent = payload.discount_percent
     tab.updated_at = datetime.now(timezone.utc)
 
     db.commit()

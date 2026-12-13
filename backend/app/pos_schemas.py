@@ -180,6 +180,7 @@ class TabOut(BaseModel):
     # back on the order without a second lookup.
     customer: CustomerOut | None
     sale_id: int | None
+    discount_percent: int = 0
     items: list[TabItemOut]
 
 
@@ -188,6 +189,7 @@ class TabCreate(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     items: list[CartLine] = Field(min_length=1)
     customer_id: int | None = None
+    discount_percent: int = Field(default=0, ge=0, le=100)
 
 
 class TabUpdate(BaseModel):
@@ -196,6 +198,7 @@ class TabUpdate(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     items: list[CartLine] = Field(min_length=1)
     customer_id: int | None = None
+    discount_percent: int = Field(default=0, ge=0, le=100)
 
 
 class TabSettle(BaseModel):

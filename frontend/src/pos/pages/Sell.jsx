@@ -1103,6 +1103,9 @@ export default function Sell() {
       })),
     );
     setActiveTab(tab);
+    // Restore the ticket's saved discount so reopening shows and settles at the
+    // same total it was saved with.
+    setDiscountPercent(tab.discount_percent || 0);
     // Restore this ticket's own order type — from memory, else inferred from the
     // label (a preset table → dine in, otherwise takeaway/delivery).
     setOrderType(readTabTypes()[tab.id] || (TABLES.includes(tab.label) ? "dine_in" : "takeaway"));
@@ -1147,7 +1150,7 @@ export default function Sell() {
     setTabBusy(true);
     setTabError("");
     try {
-      const body = { label, items: cartToLines(), customer_id: attachedCustomer?.id ?? null };
+      const body = { label, items: cartToLines(), customer_id: attachedCustomer?.id ?? null, discount_percent: pct };
       const saved = activeTab
         ? await posApi.updateTab(activeTab.id, body)
         : await posApi.openTab({ staff_id: currentStaff.id, ...body });

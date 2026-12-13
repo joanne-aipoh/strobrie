@@ -121,6 +121,9 @@ class Tab(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     opened_by_staff_id: Mapped[int] = mapped_column(ForeignKey("staff.id"))
     customer_id: Mapped[int | None] = mapped_column(ForeignKey("loyalty_customers.id"), default=None)
+    # Manual % discount applied to the ticket (excl. delivery), kept so reopening
+    # the tab restores it and it settles at the right total.
+    discount_percent: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # What this tab has already taken off the shelf, so re-saving or cancelling
     # it can put back exactly that much.
     ingredient_deductions: Mapped[dict] = mapped_column(JSON, default=dict)
