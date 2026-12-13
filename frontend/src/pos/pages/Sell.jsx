@@ -40,6 +40,18 @@ function tabTotal(tab) {
   return tab.items.reduce((sum, i) => sum + i.price * i.qty, 0);
 }
 
+// What the tab will actually be charged: subtotal less its saved % discount
+// (off food/drink only, never the delivery fee), matching the Sell-screen math.
+function tabNetTotal(tab) {
+  const subtotal = tabTotal(tab);
+  const pct = Math.max(0, Math.min(100, tab.discount_percent || 0));
+  if (!pct) return subtotal;
+  const deliveryTotal = tab.items
+    .filter((i) => isDeliveryLine(i))
+    .reduce((sum, i) => sum + i.price * i.qty, 0);
+  return subtotal - Math.round((subtotal - deliveryTotal) * pct / 100);
+}
+
 // "25m" / "2h 10m" — how long a table has been sitting on an unpaid tab.
 function since(iso) {
   // Server times are UTC; if the string carries no zone, say so explicitly
@@ -1334,7 +1346,11 @@ export default function Sell() {
                   className={`cat-btn ${activeTab?.id === t.id ? "active" : ""}`}
                   onClick={() => openTab(t)}
                 >
-                  <strong>{t.label}</strong> &middot; {fmt(tabTotal(t))} &middot; {since(t.updated_at || t.opened_at)}
+                  <strong>{t.label}</strong> &middot;{" "}
+                  {t.discount_percent > 0 && (
+                    <span style={{ textDecoration: "line-through", opacity: 0.55, marginRight: 4 }}>{fmt(tabTotal(t))}</span>
+                  )}
+                  {fmt(tabNetTotal(t))} &middot; {since(t.updated_at || t.opened_at)}
                 </button>
               ))}
             </div>
