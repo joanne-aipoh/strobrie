@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { usePosAuth } from "../PosAuthContext.jsx";
+import { useMemo, useState } from "react";
+import { usePosAuth, LAST_STAFF_KEY } from "../PosAuthContext.jsx";
 
 function FirstRunSetup() {
   const { setupFirstManager } = usePosAuth();
@@ -54,12 +54,32 @@ function FirstRunSetup() {
 
 function StaffPicker({ staffList }) {
   const { login } = usePosAuth();
-  const [targetId, setTargetId] = useState(null);
+  // Who last used this device — if they're still on staff, jump straight to PIN.
+  const remembered = useMemo(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem(LAST_STAFF_KEY) || "null");
+      return r && staffList.some((s) => s.id === r.id) ? r : null;
+    } catch {
+      return null;
+    }
+  }, [staffList]);
+
+  const [targetId, setTargetId] = useState(remembered ? remembered.id : null);
+  const [showList, setShowList] = useState(!remembered);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
 
+  const targetName = staffList.find((s) => s.id === targetId)?.name || "";
+
   function selectTarget(id) {
     setTargetId(id);
+    setPin("");
+    setError("");
+  }
+
+  function switchUser() {
+    setShowList(true);
+    setTargetId(null);
     setPin("");
     setError("");
   }
@@ -71,6 +91,39 @@ function StaffPicker({ staffList }) {
       setError("Incorrect PIN. Try again.");
       setPin("");
     }
+  }
+
+  const pinInput = (
+    <div className="pin-entry">
+      <input
+        type="password"
+        inputMode="numeric"
+        maxLength={6}
+        value={pin}
+        onChange={(e) => setPin(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && submitPin()}
+        placeholder="PIN"
+        autoFocus
+      />
+      {error && <div className="error-text">{error}</div>}
+      <button className="log-btn" onClick={submitPin}>
+        Unlock
+      </button>
+    </div>
+  );
+
+  // Remembered device: PIN only, with a way back to the full list.
+  if (!showList && targetId) {
+    return (
+      <div className="login-wrap">
+        <h1>Flow</h1>
+        <div className="sub">by Strobrie — welcome back, {targetName}</div>
+        {pinInput}
+        <button className="link-btn" style={{ marginTop: 14 }} onClick={switchUser}>
+          Not {targetName}? Switch user
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -88,24 +141,7 @@ function StaffPicker({ staffList }) {
           </button>
         ))}
       </div>
-      {targetId && (
-        <div className="pin-entry">
-          <input
-            type="password"
-            inputMode="numeric"
-            maxLength={6}
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submitPin()}
-            placeholder="PIN"
-            autoFocus
-          />
-          {error && <div className="error-text">{error}</div>}
-          <button className="log-btn" onClick={submitPin}>
-            Unlock
-          </button>
-        </div>
-      )}
+      {targetId && pinInput}
     </div>
   );
 }

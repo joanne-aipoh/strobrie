@@ -2,6 +2,9 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { posApi } from "./posApi.js";
 
 const STORAGE_KEY = "strobrie-pos-staff";
+// The last person to log in on this device, kept even after logout, so a
+// logged-out till asks only for the PIN instead of the full name picker.
+export const LAST_STAFF_KEY = "strobrie-pos-last-staff";
 const PosAuthContext = createContext(null);
 
 export function PosAuthProvider({ children }) {
@@ -28,8 +31,14 @@ export function PosAuthProvider({ children }) {
   function persist(staff) {
     setCurrentStaff(staff);
     try {
-      if (staff) localStorage.setItem(STORAGE_KEY, JSON.stringify(staff));
-      else localStorage.removeItem(STORAGE_KEY);
+      if (staff) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(staff));
+        // Remember who's on this device for a PIN-only re-login. Not cleared on
+        // logout, so the next sign-in skips the name picker.
+        localStorage.setItem(LAST_STAFF_KEY, JSON.stringify({ id: staff.id, name: staff.name }));
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
     } catch {
       // localStorage unavailable — session just won't survive a refresh
     }
