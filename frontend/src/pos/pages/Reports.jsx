@@ -158,6 +158,13 @@ export default function Reports() {
   const validSales = sales.filter((s) => !s.voided);
   const periodSales = validSales.filter((s) => inPeriod(s.timestamp));
   const periodTotal = periodSales.reduce((s, x) => s + x.total, 0);
+  // Voided sales in the period — excluded from every total above, so surface
+  // them here as a reconcile trail (count + value, split by how they were paid).
+  const periodVoids = sales.filter((s) => s.voided && inPeriod(s.timestamp));
+  const periodVoidTotal = periodVoids.reduce((s, x) => s + x.total, 0);
+  const periodVoidCash = periodVoids
+    .filter((s) => s.payment_method === "Cash")
+    .reduce((s, x) => s + x.total, 0);
   const allTimeTotal = validSales.reduce((s, x) => s + x.total, 0);
   const periodWaste = waste.filter((w) => inPeriod(w.timestamp)).reduce((s, w) => s + w.cost_impact, 0);
   // Pottery is paid via Paystack (separate from till sales) — surface it so the
@@ -403,6 +410,12 @@ export default function Reports() {
               </tr>
             </tbody>
           </table>
+        )}
+        {periodVoidTotal > 0 && (
+          <div style={{ marginTop: 8, fontSize: 12.5, color: "var(--ink-soft)" }}>
+            Voided in this period: <strong>{periodVoids.length}</strong> {periodVoids.length === 1 ? "sale" : "sales"} · <strong>{fmt(periodVoidTotal)}</strong>
+            {periodVoidCash > 0 && <> (incl. <strong>{fmt(periodVoidCash)}</strong> cash)</>} — excluded from the totals above.
+          </div>
         )}
         {period === "today" && (
           <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
