@@ -187,18 +187,38 @@ export default function Reports() {
   const payOrder = [...PAYMENT_METHODS, ...Object.keys(payTotals).filter((k) => !PAYMENT_METHODS.includes(k))];
   const payEntries = payOrder.filter((k) => payTotals[k]).map((k) => [k, payTotals[k], payCounts[k]]);
 
-  // Cash drawer recap — running balance since the opening count (all-time, not
-  // period-scoped): opening + cash sales + manual adds − manual removals.
+  // Cash drawer recap — a DAILY view. The "opening balance" is whatever cash was
+  // in the drawer at the start of today (carried over from previous days), then
+  // today's cash sales / top-ups are added and today's removals taken out.
+  const cashDayStart = new Date();
+  cashDayStart.setHours(0, 0, 0, 0);
   const cashOpening = cashMoves.find((m) => m.kind === "opening") || null;
   const cashAnchor = cashOpening ? new Date(cashOpening.created_at) : new Date(0);
-  const cashOpeningAmt = cashOpening ? cashOpening.amount : 0;
+
+  // Running drawer balance as of the start of today (everything since the opening
+  // count, up to — but not including — today).
+  let cashOpeningAmt = cashOpening ? cashOpening.amount : 0;
+  sales.forEach((s) => {
+    if (s.voided || s.payment_method !== "Cash") return;
+    const t = new Date(s.timestamp);
+    if (t > cashAnchor && t < cashDayStart) cashOpeningAmt += s.total;
+  });
+  cashMoves.forEach((m) => {
+    const t = new Date(m.created_at);
+    if (t <= cashAnchor || t >= cashDayStart) return;
+    if (m.kind === "in") cashOpeningAmt += m.amount;
+    else if (m.kind === "out") cashOpeningAmt -= m.amount;
+  });
+
+  // Today's activity only.
   const cashSalesSince = sales
-    .filter((s) => !s.voided && s.payment_method === "Cash" && new Date(s.timestamp) > cashAnchor)
+    .filter((s) => !s.voided && s.payment_method === "Cash" && new Date(s.timestamp) >= cashDayStart && new Date(s.timestamp) > cashAnchor)
     .reduce((sum, s) => sum + s.total, 0);
   let cashManualIn = 0;
   let cashRemoved = 0;
   cashMoves.forEach((m) => {
-    if (new Date(m.created_at) <= cashAnchor) return;
+    const t = new Date(m.created_at);
+    if (t < cashDayStart || t <= cashAnchor) return;
     if (m.kind === "in") cashManualIn += m.amount;
     else if (m.kind === "out") cashRemoved += m.amount;
   });
@@ -388,7 +408,7 @@ export default function Reports() {
           <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
             <div style={{ fontWeight: 700, marginBottom: 4 }}>Cash Drawer</div>
             <div style={{ fontSize: 13, color: "var(--ink)", display: "flex", gap: 14, flexWrap: "wrap" }}>
-              <span>Opening balance: <strong>{fmt(cashOpeningAmt)}</strong></span>
+              <span>Opening balance (start of today): <strong>{fmt(cashOpeningAmt)}</strong></span>
               <span>Added (cash sales{cashManualIn > 0 ? " + top-ups" : ""}): <strong style={{ color: "#1e7d34" }}>+{fmt(cashAdded)}</strong></span>
               {cashRemoved > 0 && <span>Removed: <strong style={{ color: "#9c2626" }}>−{fmt(cashRemoved)}</strong></span>}
               <span>Current balance: <strong>{fmt(cashBalance)}</strong></span>
