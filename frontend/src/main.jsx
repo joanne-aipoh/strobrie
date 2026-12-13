@@ -1,37 +1,41 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import "./index.css";
-import App from "./App.jsx";
-import Home from "./pages/Home.jsx";
-import Menu from "./pages/Menu.jsx";
-import Events from "./pages/Events.jsx";
-import EventTicketConfirmation from "./pages/EventTicketConfirmation.jsx";
-import Space from "./pages/Space.jsx";
-import Visit from "./pages/Visit.jsx";
-import Pottery from "./pages/Pottery.jsx";
-import PotteryConfirmation from "./pages/PotteryConfirmation.jsx";
+// PosLayout is kept eager because PosOpsRoute (a named export) is used to wrap
+// routes synchronously below. Every other page is lazy-loaded so it ships as its
+// own chunk and only downloads when its route is visited — a public visitor no
+// longer pulls the till and shop code, and Flow no longer pulls the marketing site.
 import PosLayout, { PosOpsRoute } from "./pos/PosLayout.jsx";
-import PosSell from "./pos/pages/Sell.jsx";
-import PosWaste from "./pos/pages/Waste.jsx";
-import PosCustomers from "./pos/pages/Customers.jsx";
-import PosEvents from "./pos/pages/Events.jsx";
-import PosEventDetail from "./pos/pages/EventDetail.jsx";
-import PosInventory from "./pos/pages/Inventory.jsx";
-import PosReports from "./pos/pages/Reports.jsx";
-import PosProducts from "./pos/pages/Products.jsx";
-import PosOrders from "./pos/pages/Orders.jsx";
-import PosPottery from "./pos/pages/Pottery.jsx";
-import PosSpaceRequests from "./pos/pages/SpaceRequests.jsx";
-import PosRequisitions from "./pos/pages/Requisitions.jsx";
-import PosCashDrawer from "./pos/pages/CashDrawer.jsx";
-import ShopLayout from "./shop/ShopLayout.jsx";
-import Catalog from "./shop/pages/Catalog.jsx";
-import ProductDetail from "./shop/pages/ProductDetail.jsx";
-import Cart from "./shop/pages/Cart.jsx";
-import Checkout from "./shop/pages/Checkout.jsx";
-import OrderConfirmation from "./shop/pages/OrderConfirmation.jsx";
+const App = lazy(() => import("./App.jsx"));
+const Home = lazy(() => import("./pages/Home.jsx"));
+const Menu = lazy(() => import("./pages/Menu.jsx"));
+const Events = lazy(() => import("./pages/Events.jsx"));
+const EventTicketConfirmation = lazy(() => import("./pages/EventTicketConfirmation.jsx"));
+const Space = lazy(() => import("./pages/Space.jsx"));
+const Visit = lazy(() => import("./pages/Visit.jsx"));
+const Pottery = lazy(() => import("./pages/Pottery.jsx"));
+const PotteryConfirmation = lazy(() => import("./pages/PotteryConfirmation.jsx"));
+const PosSell = lazy(() => import("./pos/pages/Sell.jsx"));
+const PosWaste = lazy(() => import("./pos/pages/Waste.jsx"));
+const PosCustomers = lazy(() => import("./pos/pages/Customers.jsx"));
+const PosEvents = lazy(() => import("./pos/pages/Events.jsx"));
+const PosEventDetail = lazy(() => import("./pos/pages/EventDetail.jsx"));
+const PosInventory = lazy(() => import("./pos/pages/Inventory.jsx"));
+const PosReports = lazy(() => import("./pos/pages/Reports.jsx"));
+const PosProducts = lazy(() => import("./pos/pages/Products.jsx"));
+const PosOrders = lazy(() => import("./pos/pages/Orders.jsx"));
+const PosPottery = lazy(() => import("./pos/pages/Pottery.jsx"));
+const PosSpaceRequests = lazy(() => import("./pos/pages/SpaceRequests.jsx"));
+const PosRequisitions = lazy(() => import("./pos/pages/Requisitions.jsx"));
+const PosCashDrawer = lazy(() => import("./pos/pages/CashDrawer.jsx"));
+const ShopLayout = lazy(() => import("./shop/ShopLayout.jsx"));
+const Catalog = lazy(() => import("./shop/pages/Catalog.jsx"));
+const ProductDetail = lazy(() => import("./shop/pages/ProductDetail.jsx"));
+const Cart = lazy(() => import("./shop/pages/Cart.jsx"));
+const Checkout = lazy(() => import("./shop/pages/Checkout.jsx"));
+const OrderConfirmation = lazy(() => import("./shop/pages/OrderConfirmation.jsx"));
 import { isShopHost } from "./shop/shopBase.js";
 import { isFlowHost, posPath, ordersEnabled } from "./pos/posBase.js";
 import { pageView, startPixel } from "./metaPixel.js";
@@ -93,6 +97,7 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <PixelPageViews />
+      <Suspense fallback={<div style={{ padding: 24, color: "#8a7a68" }}>Loading&hellip;</div>}>
       <Routes>
         {!isShopHost && !isFlowHost && (
           <Route path="/" element={<App />}>
@@ -183,6 +188,7 @@ createRoot(document.getElementById("root")).render(
           <Route path="order-confirmation" element={<OrderConfirmation />} />
         </Route>
       </Routes>
+      </Suspense>
     </BrowserRouter>
   </StrictMode>,
 );
