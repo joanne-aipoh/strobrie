@@ -27,7 +27,6 @@ export default function MarketList() {
   const [day, setDay] = useState("tuesday"); // which market list to view/print
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState("");
-  const [unit, setUnit] = useState("");
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,12 +56,10 @@ export default function MarketList() {
     try {
       await posApi.addMarketItem({
         name: name.trim(),
-        unit: unit.trim(),
         category: category.trim(),
         price: Number(price || 0),
       });
       setName("");
-      setUnit("");
       setPrice("");
       // keep category so a run of same-category items is quick to enter
       await load();
@@ -103,7 +100,6 @@ export default function MarketList() {
       .map(
         (it) => `<tr>
           <td>${esc(it.name)}</td>
-          <td>${esc(it.unit)}</td>
           <td style="text-align:right">${fmtQty(it.qty)}</td>
           <td style="text-align:right">${money(it.price)}</td>
           <td style="text-align:right">${money(it.price * it.qty)}</td>
@@ -124,9 +120,9 @@ export default function MarketList() {
       <h1>Strobrie — ${dayLabel} market list</h1>
       <div class="sub">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} &middot; ${dayList.length} item${dayList.length === 1 ? "" : "s"}</div>
       <table>
-        <thead><tr><th>Item</th><th>Unit</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Total</th></tr></thead>
+        <thead><tr><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Total</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="4" style="text-align:right">Budget total</td><td style="text-align:right">${money(dayTotal)}</td></tr></tfoot>
+        <tfoot><tr><td colspan="3" style="text-align:right">Budget total</td><td style="text-align:right">${money(dayTotal)}</td></tr></tfoot>
       </table>
       <div class="line">Prepared by ______________________ &nbsp;&nbsp; Approved by ______________________</div>
       </body></html>`;
@@ -181,20 +177,19 @@ export default function MarketList() {
           <div style={{ overflowX: "auto" }}>
             <table className="log-table">
               <thead>
-                <tr><th>Item</th><th>Unit</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Total</th></tr>
+                <tr><th>Item</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Total</th></tr>
               </thead>
               <tbody>
                 {dayList.map((it) => (
                   <tr key={it.id}>
                     <td>{it.name}</td>
-                    <td style={{ color: "var(--ink-soft)" }}>{it.unit}</td>
                     <td style={{ textAlign: "right" }}>{fmtQty(it.qty)}</td>
                     <td style={{ textAlign: "right" }}>{money(it.price)}</td>
                     <td style={{ textAlign: "right", fontWeight: 600 }}>{money(it.price * it.qty)}</td>
                   </tr>
                 ))}
                 <tr style={{ fontWeight: 700, borderTop: "2px solid var(--line)" }}>
-                  <td colSpan={4} style={{ textAlign: "right" }}>Budget total</td>
+                  <td colSpan={3} style={{ textAlign: "right" }}>Budget total</td>
                   <td style={{ textAlign: "right" }}>{money(dayTotal)}</td>
                 </tr>
               </tbody>
@@ -220,9 +215,6 @@ export default function MarketList() {
             <div className="form-grid">
               <div className="form-field"><label style={label}>Item name</label>
                 <input value={name} onChange={(e) => setName(e.target.value)} style={field} placeholder="e.g. Full cream milk" autoFocus />
-              </div>
-              <div className="form-field"><label style={label}>Unit</label>
-                <input value={unit} onChange={(e) => setUnit(e.target.value)} style={field} placeholder="e.g. carton, kg" />
               </div>
               <div className="form-field"><label style={label}>Category</label>
                 <input value={category} onChange={(e) => setCategory(e.target.value)} style={field} placeholder="e.g. Dairy, Produce" />
@@ -265,12 +257,6 @@ export default function MarketList() {
                       defaultValue={it.name}
                       onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== it.name) patch(it.id, { name: v }); }}
                       style={{ ...cellInput, flex: "2 1 140px", minWidth: 120 }}
-                    />
-                    <input
-                      defaultValue={it.unit}
-                      onBlur={(e) => { const v = e.target.value.trim(); if (v !== it.unit) patch(it.id, { unit: v }); }}
-                      placeholder="unit"
-                      style={{ ...cellInput, flex: "1 1 70px", minWidth: 60 }}
                     />
                     <input
                       type="number" min="0"
