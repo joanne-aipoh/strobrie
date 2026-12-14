@@ -266,11 +266,9 @@ export default function MarketList() {
                         <button className="link-btn" style={{ color: "#3b5b31", fontWeight: 700 }} onClick={() => markBought(it)} title="Confirm bought — removes it from the list">
                           ✓ Bought
                         </button>
-                        {!it.paid && (
-                          <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={`Not found — carry to ${otherLabel}, already paid`}>
-                            ↪ {otherLabel.slice(0, 3)}
-                          </button>
-                        )}
+                        <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={it.paid ? `Still not found — carry to ${otherLabel} (stays already-paid)` : `Not found — carry to ${otherLabel} (already paid)`}>
+                          ↪ {otherLabel.slice(0, 3)}
+                        </button>
                       </td>
                     </tr>
                   ))}
