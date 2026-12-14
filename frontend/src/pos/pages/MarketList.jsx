@@ -334,7 +334,7 @@ export default function MarketList() {
                         ) : (
                           <>
                             <button className="link-btn" style={{ color: "#3b5b31", fontWeight: 700 }} onClick={() => markBought(it)} title={isVendor ? "Confirm received — removes it from the list" : "Confirm bought — removes it from the list"}>
-                              ✓ {isVendor ? "Done" : "Bought"}
+                              ✓ {isVendor ? "Received" : "Bought"}
                             </button>
                             {!isVendor && (
                               <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={it.paid ? `Still not found — carry to ${otherLabel} (stays already-paid)` : `Not found — carry to ${otherLabel} (already paid)`}>
