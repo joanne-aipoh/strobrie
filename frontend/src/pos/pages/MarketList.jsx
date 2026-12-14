@@ -125,6 +125,10 @@ export default function MarketList() {
     return Object.entries(by).sort((a, b) => a[0].localeCompare(b[0]));
   }, [items, query]);
   const matchCount = useMemo(() => grouped.reduce((s, [, l]) => s + l.length, 0), [grouped]);
+  const categories = useMemo(
+    () => [...new Set((items || []).map((it) => it.category).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [items],
+  );
 
   const neededFor = (d) => (items || []).filter((it) => it.status === "needed" && it.market_day === d);
   const dayList = neededFor(day);
@@ -400,7 +404,10 @@ export default function MarketList() {
                 <input value={name} onChange={(e) => setName(e.target.value)} style={field} placeholder="e.g. Full cream milk" autoFocus />
               </div>
               <div className="form-field"><label style={label}>Category</label>
-                <input value={category} onChange={(e) => setCategory(e.target.value)} style={field} placeholder="e.g. Dairy, Produce" />
+                <select value={category} onChange={(e) => setCategory(e.target.value)} style={field}>
+                  <option value="">Select category…</option>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
               </div>
               <div className="form-field"><label style={label}>Usual price (₦)</label>
                 <input type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} style={field} placeholder="0" />
