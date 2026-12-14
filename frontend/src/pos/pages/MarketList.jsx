@@ -1,0 +1,329 @@
+import { useEffect, useMemo, useState } from "react";
+import { posApi } from "../posApi.js";
+
+const DAYS = [
+  { key: "tuesday", label: "Tuesday" },
+  { key: "thursday", label: "Thursday" },
+];
+
+const label = { fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 3, display: "block" };
+const field = { width: "100%", padding: "8px 10px", fontSize: 14, border: "1px solid var(--line)", borderRadius: 8, background: "#fff", boxSizing: "border-box" };
+const cellInput = { padding: "5px 8px", fontSize: 13.5, border: "1px solid var(--line)", borderRadius: 7, background: "#fff", boxSizing: "border-box" };
+
+function money(n) {
+  return "₦" + Math.round(n || 0).toLocaleString("en-NG");
+}
+function fmtQty(q) {
+  const n = Number(q || 0);
+  return Number.isInteger(n) ? String(n) : String(n);
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+export default function MarketList() {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState("");
+  const [day, setDay] = useState("tuesday"); // which market list to view/print
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState("");
+  const [category, setCategory] = useState("");
+  const [price, setPrice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmingId, setConfirmingId] = useState(null);
+
+  function load() {
+    return posApi.marketItems().then(setItems).catch((e) => setError(e.message));
+  }
+  useEffect(() => { load(); }, []);
+
+  // Optimistic patch — update the row locally, then persist; reload on failure.
+  async function patch(id, data) {
+    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...data } : it)));
+    try {
+      await posApi.updateMarketItem(id, data);
+    } catch (e) {
+      setError(e.message);
+      load();
+    }
+  }
+
+  async function addItem(e) {
+    e.preventDefault();
+    if (!name.trim()) { setError("Enter an item name."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      await posApi.addMarketItem({
+        name: name.trim(),
+        unit: unit.trim(),
+        category: category.trim(),
+        price: Number(price || 0),
+      });
+      setName("");
+      setUnit("");
+      setPrice("");
+      // keep category so a run of same-category items is quick to enter
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id) {
+    try {
+      await posApi.deleteMarketItem(id);
+      setConfirmingId(null);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  const grouped = useMemo(() => {
+    if (!items) return [];
+    const by = {};
+    items.forEach((it) => {
+      const c = it.category || "Other";
+      (by[c] = by[c] || []).push(it);
+    });
+    return Object.entries(by).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [items]);
+
+  const neededFor = (d) => (items || []).filter((it) => it.status === "needed" && it.market_day === d);
+  const dayList = neededFor(day);
+  const dayTotal = dayList.reduce((s, it) => s + it.price * it.qty, 0);
+
+  function printList() {
+    const dayLabel = DAYS.find((d) => d.key === day).label;
+    const rows = dayList
+      .map(
+        (it) => `<tr>
+          <td>${esc(it.name)}</td>
+          <td>${esc(it.unit)}</td>
+          <td style="text-align:right">${fmtQty(it.qty)}</td>
+          <td style="text-align:right">${money(it.price)}</td>
+          <td style="text-align:right">${money(it.price * it.qty)}</td>
+        </tr>`,
+      )
+      .join("");
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Market list — ${dayLabel}</title>
+      <style>
+        body{font-family:Georgia,'Times New Roman',serif;padding:28px;color:#2b1d22}
+        h1{font-size:20px;margin:0 0 2px}
+        .sub{color:#666;margin-bottom:18px;font-size:13px}
+        table{width:100%;border-collapse:collapse}
+        th,td{padding:7px 8px;border-bottom:1px solid #ddd;font-size:13.5px}
+        th{text-align:left;border-bottom:2px solid #333}
+        tfoot td{font-weight:bold;border-top:2px solid #333;border-bottom:none}
+        .line{margin-top:28px;font-size:13px;color:#555}
+      </style></head><body>
+      <h1>Strobrie — ${dayLabel} market list</h1>
+      <div class="sub">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} &middot; ${dayList.length} item${dayList.length === 1 ? "" : "s"}</div>
+      <table>
+        <thead><tr><th>Item</th><th>Unit</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Total</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="4" style="text-align:right">Budget total</td><td style="text-align:right">${money(dayTotal)}</td></tr></tfoot>
+      </table>
+      <div class="line">Prepared by ______________________ &nbsp;&nbsp; Approved by ______________________</div>
+      </body></html>`;
+    const w = window.open("", "_blank", "width=760,height=840");
+    if (!w) { setError("Allow pop-ups to print the market list."); return; }
+    w.document.write(html);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 300);
+  }
+
+  if (items === null) return <p>Loading&hellip;</p>;
+
+  const totalNeeded = (items || []).filter((it) => it.status === "needed").length;
+
+  return (
+    <>
+      {error && <div className="error-text" style={{ marginBottom: 10 }}>{error}</div>}
+
+      {/* The actionable output: the day's shopping list, printable. */}
+      <div className="panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0 }}>Market list</h3>
+          <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={printList} disabled={dayList.length === 0}>
+            Print {DAYS.find((d) => d.key === day).label}
+          </button>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginTop: 10, marginBottom: 12, flexWrap: "wrap" }}>
+          {DAYS.map((d) => {
+            const n = neededFor(d.key).length;
+            const on = day === d.key;
+            return (
+              <button
+                key={d.key}
+                onClick={() => setDay(d.key)}
+                style={{
+                  padding: "6px 14px", fontSize: 13.5, borderRadius: 999, cursor: "pointer", fontWeight: on ? 700 : 500,
+                  border: "1px solid " + (on ? "var(--rust)" : "var(--line)"),
+                  background: on ? "var(--rust)" : "#fff", color: on ? "#fff" : "var(--ink)",
+                }}
+              >
+                {d.label}{n > 0 ? ` · ${n}` : ""}
+              </button>
+            );
+          })}
+        </div>
+
+        {dayList.length === 0 ? (
+          <div className="empty-note">Nothing marked “Needed” for {DAYS.find((d) => d.key === day).label} yet.</div>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="log-table">
+              <thead>
+                <tr><th>Item</th><th>Unit</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Total</th></tr>
+              </thead>
+              <tbody>
+                {dayList.map((it) => (
+                  <tr key={it.id}>
+                    <td>{it.name}</td>
+                    <td style={{ color: "var(--ink-soft)" }}>{it.unit}</td>
+                    <td style={{ textAlign: "right" }}>{fmtQty(it.qty)}</td>
+                    <td style={{ textAlign: "right" }}>{money(it.price)}</td>
+                    <td style={{ textAlign: "right", fontWeight: 600 }}>{money(it.price * it.qty)}</td>
+                  </tr>
+                ))}
+                <tr style={{ fontWeight: 700, borderTop: "2px solid var(--line)" }}>
+                  <td colSpan={4} style={{ textAlign: "right" }}>Budget total</td>
+                  <td style={{ textAlign: "right" }}>{money(dayTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* The master catalog: everything the café buys. */}
+      <div className="panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0 }}>
+            All items
+            {totalNeeded > 0 && <span className="reason-tag" style={{ marginLeft: 8 }}>{totalNeeded} needed</span>}
+          </h3>
+          <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={() => setShowAdd((v) => !v)}>
+            {showAdd ? "Close" : "+ Add item"}
+          </button>
+        </div>
+
+        {showAdd && (
+          <form onSubmit={addItem} style={{ background: "var(--cream-2)", borderRadius: 8, padding: 12, marginTop: 12 }}>
+            <div className="form-grid">
+              <div className="form-field"><label style={label}>Item name</label>
+                <input value={name} onChange={(e) => setName(e.target.value)} style={field} placeholder="e.g. Full cream milk" autoFocus />
+              </div>
+              <div className="form-field"><label style={label}>Unit</label>
+                <input value={unit} onChange={(e) => setUnit(e.target.value)} style={field} placeholder="e.g. carton, kg" />
+              </div>
+              <div className="form-field"><label style={label}>Category</label>
+                <input value={category} onChange={(e) => setCategory(e.target.value)} style={field} placeholder="e.g. Dairy, Produce" />
+              </div>
+              <div className="form-field"><label style={label}>Usual price (₦)</label>
+                <input type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} style={field} placeholder="0" />
+              </div>
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <button type="submit" className="log-btn" style={{ marginTop: 0 }} disabled={busy}>{busy ? "Adding…" : "Add to list"}</button>
+            </div>
+          </form>
+        )}
+
+        {items.length === 0 ? (
+          <div className="empty-note" style={{ marginTop: 12 }}>No items yet. Add what you buy at market, or send Claude your list to pre-load it.</div>
+        ) : (
+          grouped.map(([cat, list]) => (
+            <div key={cat} style={{ marginTop: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-soft)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>{cat}</div>
+              {list.map((it) => {
+                const needed = it.status === "needed";
+                return (
+                  <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "7px 0", borderBottom: "1px solid var(--line)" }}>
+                    {/* In stock / Needed toggle */}
+                    <button
+                      onClick={() => patch(it.id, { status: needed ? "in_stock" : "needed" })}
+                      style={{
+                        padding: "4px 10px", fontSize: 12.5, borderRadius: 999, cursor: "pointer", whiteSpace: "nowrap", fontWeight: 600,
+                        border: "1px solid " + (needed ? "#b5542d" : "#3b5b31"),
+                        background: needed ? "#f3e4d6" : "#eaf1e5",
+                        color: needed ? "#8f3e1f" : "#3b5b31",
+                      }}
+                      title="Tap to toggle"
+                    >
+                      {needed ? "● Needed" : "✓ In stock"}
+                    </button>
+
+                    <input
+                      defaultValue={it.name}
+                      onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== it.name) patch(it.id, { name: v }); }}
+                      style={{ ...cellInput, flex: "2 1 140px", minWidth: 120 }}
+                    />
+                    <input
+                      defaultValue={it.unit}
+                      onBlur={(e) => { const v = e.target.value.trim(); if (v !== it.unit) patch(it.id, { unit: v }); }}
+                      placeholder="unit"
+                      style={{ ...cellInput, flex: "1 1 70px", minWidth: 60 }}
+                    />
+                    <input
+                      type="number" min="0"
+                      defaultValue={it.price}
+                      onBlur={(e) => { const v = Number(e.target.value || 0); if (v !== it.price) patch(it.id, { price: v }); }}
+                      style={{ ...cellInput, width: 90, textAlign: "right" }}
+                      title="Usual price"
+                    />
+
+                    {/* When needed: which market day + how many */}
+                    {needed && (
+                      <>
+                        <div style={{ display: "flex", gap: 4 }}>
+                          {DAYS.map((d) => (
+                            <button
+                              key={d.key}
+                              onClick={() => patch(it.id, { market_day: d.key })}
+                              style={{
+                                padding: "4px 9px", fontSize: 12, borderRadius: 7, cursor: "pointer",
+                                border: "1px solid " + (it.market_day === d.key ? "var(--rust)" : "var(--line)"),
+                                background: it.market_day === d.key ? "var(--rust)" : "#fff",
+                                color: it.market_day === d.key ? "#fff" : "var(--ink)", fontWeight: it.market_day === d.key ? 700 : 500,
+                              }}
+                            >
+                              {d.label.slice(0, 3)}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="number" min="0" step="0.5"
+                          defaultValue={it.qty}
+                          onBlur={(e) => { const v = Number(e.target.value || 0); if (v !== it.qty) patch(it.id, { qty: v }); }}
+                          style={{ ...cellInput, width: 62, textAlign: "right" }}
+                          title="Qty to buy"
+                        />
+                      </>
+                    )}
+
+                    {confirmingId === it.id ? (
+                      <>
+                        <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => remove(it.id)}>Delete</button>
+                        <button className="link-btn" onClick={() => setConfirmingId(null)}>Cancel</button>
+                      </>
+                    ) : (
+                      <button className="link-btn" style={{ color: "var(--ink-soft)", marginLeft: "auto" }} onClick={() => setConfirmingId(it.id)}>✕</button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  );
+}

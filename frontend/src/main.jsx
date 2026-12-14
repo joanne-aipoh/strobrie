@@ -29,6 +29,7 @@ const PosOrders = lazy(() => import("./pos/pages/Orders.jsx"));
 const PosPottery = lazy(() => import("./pos/pages/Pottery.jsx"));
 const PosSpaceRequests = lazy(() => import("./pos/pages/SpaceRequests.jsx"));
 const PosRequisitions = lazy(() => import("./pos/pages/Requisitions.jsx"));
+const PosMarketList = lazy(() => import("./pos/pages/MarketList.jsx"));
 const PosCashDrawer = lazy(() => import("./pos/pages/CashDrawer.jsx"));
 const ShopLayout = lazy(() => import("./shop/ShopLayout.jsx"));
 const Catalog = lazy(() => import("./shop/pages/Catalog.jsx"));
@@ -147,6 +148,14 @@ createRoot(document.getElementById("root")).render(
             element={
               <PosOpsRoute>
                 <PosRequisitions />
+              </PosOpsRoute>
+            }
+          />
+          <Route
+            path="market"
+            element={
+              <PosOpsRoute>
+                <PosMarketList />
               </PosOpsRoute>
             }
           />

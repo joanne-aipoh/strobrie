@@ -92,6 +92,12 @@ export const posApi = {
   addCashMovement: (data) => request("/api/pos/cash/movements", { method: "POST", body: JSON.stringify(data) }),
   deleteCashMovement: (id) => request(`/api/pos/cash/movements/${id}`, { method: "DELETE" }),
 
+  // market list / shopping catalog
+  marketItems: () => request("/api/pos/market/items"),
+  addMarketItem: (data) => request("/api/pos/market/items", { method: "POST", body: JSON.stringify(data) }),
+  updateMarketItem: (id, data) => request(`/api/pos/market/items/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteMarketItem: (id) => request(`/api/pos/market/items/${id}`, { method: "DELETE" }),
+
   // pottery self-booking
   potteryOverview: () => request("/api/pos/pottery/overview"),
   potteryBookings: () => request("/api/pos/pottery/bookings"),

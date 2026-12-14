@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from . import cash_models, models, pos_models, pottery_models, requisition_models, shop_models, space_models
+from . import cash_models, market_models, models, pos_models, pottery_models, requisition_models, shop_models, space_models
 from .database import Base, engine
 from .routers import (
     bookings,
@@ -14,6 +14,7 @@ from .routers import (
     contact,
     events,
     events_public,
+    market,
     pos_customers,
     pos_events,
     pos_inventory,
@@ -70,6 +71,7 @@ app.include_router(pottery.admin_router)
 app.include_router(space_bookings.admin_router)
 app.include_router(requisitions.admin_router)
 app.include_router(cash.admin_router)
+app.include_router(market.admin_router)
 app.include_router(shop_products.router)
 app.include_router(shop_orders.router)
 
