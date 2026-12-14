@@ -47,6 +47,7 @@ export default function MarketList() {
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmingId, setConfirmingId] = useState(null);
+  const [listDelId, setListDelId] = useState(null); // delete-confirm for a day/vendor list row
   const [query, setQuery] = useState(""); // catalog search
   const [sending, setSending] = useState(false);
   const [sentMsg, setSentMsg] = useState("");
@@ -318,19 +319,43 @@ export default function MarketList() {
                         {it.name}
                         {it.paid && <span className="reason-tag" style={{ marginLeft: 6, background: "#f3e4d6", color: "#8f3e1f" }}>paid</span>}
                       </td>
-                      <td style={{ textAlign: "right" }}>{fmtQty(it.qty)}</td>
+                      <td style={{ textAlign: "right" }}>
+                        {it.paid ? fmtQty(it.qty) : (
+                          <input
+                            type="number" min="0" step="0.5"
+                            defaultValue={it.qty}
+                            key={it.qty}
+                            onBlur={(e) => { const v = Number(e.target.value || 0); if (v !== it.qty) patch(it.id, { qty: v }); }}
+                            style={{ ...cellInput, width: 62, textAlign: "right" }}
+                            title="How many to buy"
+                          />
+                        )}
+                      </td>
                       <td style={{ textAlign: "right" }}>{money(it.price)}</td>
                       <td style={{ textAlign: "right", fontWeight: 600, color: it.paid ? "var(--ink-soft)" : "var(--ink)" }}>
                         {it.paid ? "—" : money(it.price * it.qty)}
                       </td>
                       <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        <button className="link-btn" style={{ color: "#3b5b31", fontWeight: 700 }} onClick={() => markBought(it)} title={isVendor ? "Confirm received — removes it from the list" : "Confirm bought — removes it from the list"}>
-                          ✓ {isVendor ? "Done" : "Bought"}
-                        </button>
-                        {!isVendor && (
-                          <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={it.paid ? `Still not found — carry to ${otherLabel} (stays already-paid)` : `Not found — carry to ${otherLabel} (already paid)`}>
-                            ↪ {otherLabel.slice(0, 3)}
-                          </button>
+                        {listDelId === it.id ? (
+                          <>
+                            <span style={{ fontSize: 12, color: "var(--ink-soft)", marginRight: 6 }}>Delete?</span>
+                            <button className="link-btn" style={{ color: "var(--danger)", fontWeight: 700 }} onClick={() => { setListDelId(null); remove(it.id); }}>Yes</button>
+                            <button className="link-btn" style={{ marginLeft: 8 }} onClick={() => setListDelId(null)}>No</button>
+                          </>
+                        ) : (
+                          <>
+                            <button className="link-btn" style={{ color: "#3b5b31", fontWeight: 700 }} onClick={() => markBought(it)} title={isVendor ? "Confirm received — removes it from the list" : "Confirm bought — removes it from the list"}>
+                              ✓ {isVendor ? "Done" : "Bought"}
+                            </button>
+                            {!isVendor && (
+                              <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={it.paid ? `Still not found — carry to ${otherLabel} (stays already-paid)` : `Not found — carry to ${otherLabel} (already paid)`}>
+                                ↪ {otherLabel.slice(0, 3)}
+                              </button>
+                            )}
+                            <button className="link-btn" style={{ marginLeft: 10, color: "var(--ink-soft)" }} onClick={() => setListDelId(it.id)} title="Delete this item from the catalog permanently">
+                              ✕
+                            </button>
+                          </>
                         )}
                       </td>
                     </tr>
