@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
@@ -26,4 +26,7 @@ class MarketItem(Base):
     status: Mapped[str] = mapped_column(String(10), default="in_stock")  # in_stock | needed
     market_day: Mapped[str] = mapped_column(String(10), default="tuesday")  # tuesday | thursday
     qty: Mapped[float] = mapped_column(Float, default=1)  # units to buy when needed
+    # Carried from the other market day after its run was already approved/paid:
+    # it still needs buying, but its money must NOT be charged to a new requisition.
+    paid: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

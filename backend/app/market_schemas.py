@@ -15,6 +15,7 @@ class MarketItemCreate(BaseModel):
     status: Status = "in_stock"
     market_day: MarketDay = "tuesday"
     qty: float = Field(default=1, ge=0)
+    paid: bool = False
 
 
 class MarketItemUpdate(BaseModel):
@@ -27,6 +28,7 @@ class MarketItemUpdate(BaseModel):
     status: Status | None = None
     market_day: MarketDay | None = None
     qty: float | None = Field(default=None, ge=0)
+    paid: bool | None = None
 
 
 class MarketItemOut(BaseModel):
@@ -40,4 +42,5 @@ class MarketItemOut(BaseModel):
     status: str
     market_day: str
     qty: float
+    paid: bool
     created_at: datetime

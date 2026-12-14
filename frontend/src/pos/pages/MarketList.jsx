@@ -106,14 +106,27 @@ export default function MarketList() {
 
   const neededFor = (d) => (items || []).filter((it) => it.status === "needed" && it.market_day === d);
   const dayList = neededFor(day);
-  const dayTotal = dayList.reduce((s, it) => s + it.price * it.qty, 0);
+  const toBuy = dayList.filter((it) => !it.paid);        // fresh — counts toward budget & requisition
+  const alreadyPaid = dayList.filter((it) => it.paid);    // carried from a paid run — don't re-charge
+  const dayTotal = toBuy.reduce((s, it) => s + it.price * it.qty, 0);
+  const otherDay = day === "tuesday" ? "thursday" : "tuesday";
+  const otherLabel = DAYS.find((d) => d.key === otherDay).label;
 
-  // Hand the day's "needed" list to Requisitions as one request awaiting approval.
+  // Confirm a purchase: item leaves the list, back to In stock.
+  const markBought = (it) => patch(it.id, { status: "in_stock", paid: false });
+  // Not found at market: move to the other day, flagged already-paid so its
+  // money is NOT charged again on the next requisition.
+  const carryOver = (it) => patch(it.id, { market_day: otherDay, paid: true });
+
+  // Hand the day's fresh (unpaid) items to Requisitions as one request awaiting approval.
   async function sendToRequisition() {
     const dayLabel = DAYS.find((d) => d.key === day).label;
-    if (dayList.length === 0) return;
+    if (toBuy.length === 0) {
+      setError(alreadyPaid.length ? `Everything on ${dayLabel} was already paid for — nothing new to approve.` : "");
+      return;
+    }
     if (!window.confirm(
-      `Send the ${dayLabel} list — ${dayList.length} item${dayList.length === 1 ? "" : "s"}, ${money(dayTotal)} — to Requisitions for approval?`,
+      `Send the ${dayLabel} list — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}, ${money(dayTotal)} — to Requisitions for approval?`,
     )) return;
     setSending(true);
     setError("");
@@ -123,7 +136,7 @@ export default function MarketList() {
         date: todayIso(),
         requested_by: currentStaff?.name || "Market run",
         vendor_name: "Market",
-        description: `${dayLabel} shopping list — ${dayList.length} item${dayList.length === 1 ? "" : "s"}`,
+        description: `${dayLabel} shopping list — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}`,
         total_price: Math.round(dayTotal),
         notes: `Shopping List · ${dayLabel}`,
         raised_by_staff_id: currentStaff?.id ?? null,
@@ -141,10 +154,10 @@ export default function MarketList() {
     const rows = dayList
       .map(
         (it) => `<tr>
-          <td>${esc(it.name)}</td>
+          <td>${esc(it.name)}${it.paid ? ' <span style="color:#8f3e1f;font-size:11px">(already paid)</span>' : ""}</td>
           <td style="text-align:right">${fmtQty(it.qty)}</td>
           <td style="text-align:right">${money(it.price)}</td>
-          <td style="text-align:right">${money(it.price * it.qty)}</td>
+          <td style="text-align:right">${it.paid ? "paid" : money(it.price * it.qty)}</td>
         </tr>`,
       )
       .join("");
@@ -192,7 +205,7 @@ export default function MarketList() {
             <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0, background: "#fff", color: "var(--rust)", border: "1px solid var(--rust)" }} onClick={printList} disabled={dayList.length === 0}>
               Print {DAYS.find((d) => d.key === day).label}
             </button>
-            <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={sendToRequisition} disabled={dayList.length === 0 || sending}>
+            <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={sendToRequisition} disabled={toBuy.length === 0 || sending}>
               {sending ? "Sending…" : "Send for approval →"}
             </button>
           </div>
@@ -227,27 +240,49 @@ export default function MarketList() {
         {dayList.length === 0 ? (
           <div className="empty-note">Nothing marked “Needed” for {DAYS.find((d) => d.key === day).label} yet.</div>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="log-table">
-              <thead>
-                <tr><th>Item</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Total</th></tr>
-              </thead>
-              <tbody>
-                {dayList.map((it) => (
-                  <tr key={it.id}>
-                    <td>{it.name}</td>
-                    <td style={{ textAlign: "right" }}>{fmtQty(it.qty)}</td>
-                    <td style={{ textAlign: "right" }}>{money(it.price)}</td>
-                    <td style={{ textAlign: "right", fontWeight: 600 }}>{money(it.price * it.qty)}</td>
+          <>
+            <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 8 }}>
+              {toBuy.length} to buy · <strong style={{ color: "var(--ink)" }}>{money(dayTotal)}</strong>
+              {alreadyPaid.length > 0 && <> · {alreadyPaid.length} carried over (already paid, not re-charged)</>}
+            </div>
+            <div style={{ overflowX: "auto" }}>
+              <table className="log-table">
+                <thead>
+                  <tr><th>Item</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Total</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {dayList.map((it) => (
+                    <tr key={it.id} style={it.paid ? { background: "#faf4ee" } : undefined}>
+                      <td>
+                        {it.name}
+                        {it.paid && <span className="reason-tag" style={{ marginLeft: 6, background: "#f3e4d6", color: "#8f3e1f" }}>paid</span>}
+                      </td>
+                      <td style={{ textAlign: "right" }}>{fmtQty(it.qty)}</td>
+                      <td style={{ textAlign: "right" }}>{money(it.price)}</td>
+                      <td style={{ textAlign: "right", fontWeight: 600, color: it.paid ? "var(--ink-soft)" : "var(--ink)" }}>
+                        {it.paid ? "—" : money(it.price * it.qty)}
+                      </td>
+                      <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                        <button className="link-btn" style={{ color: "#3b5b31", fontWeight: 700 }} onClick={() => markBought(it)} title="Confirm bought — removes it from the list">
+                          ✓ Bought
+                        </button>
+                        {!it.paid && (
+                          <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={`Not found — carry to ${otherLabel}, already paid`}>
+                            ↪ {otherLabel.slice(0, 3)}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr style={{ fontWeight: 700, borderTop: "2px solid var(--line)" }}>
+                    <td colSpan={3} style={{ textAlign: "right" }}>Budget total</td>
+                    <td style={{ textAlign: "right" }}>{money(dayTotal)}</td>
+                    <td></td>
                   </tr>
-                ))}
-                <tr style={{ fontWeight: 700, borderTop: "2px solid var(--line)" }}>
-                  <td colSpan={3} style={{ textAlign: "right" }}>Budget total</td>
-                  <td style={{ textAlign: "right" }}>{money(dayTotal)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
