@@ -17,6 +17,7 @@ class RequisitionBase(BaseModel):
     paid_from: str = Field(default="", max_length=40)
     paid_date: date | None = None
     notes: str | None = Field(default=None, max_length=2000)
+    source_list: str | None = Field(default=None, max_length=16)
 
 
 class RequisitionCreate(RequisitionBase):

@@ -51,6 +51,7 @@ export default function MarketList() {
   const [sending, setSending] = useState(false);
   const [sentMsg, setSentMsg] = useState("");
   const [expanded, setExpanded] = useState(() => new Set()); // which catalog categories are open
+  const [reqs, setReqs] = useState([]); // requisitions, to link each list to its own
 
   const toggleCat = (cat) => setExpanded((prev) => {
     const n = new Set(prev);
@@ -61,7 +62,10 @@ export default function MarketList() {
   function load() {
     return posApi.marketItems().then(setItems).catch((e) => setError(e.message));
   }
-  useEffect(() => { load(); }, []);
+  function loadReqs() {
+    return posApi.requisitions().then(setReqs).catch(() => {});
+  }
+  useEffect(() => { load(); loadReqs(); }, []);
 
   // Optimistic patch — update the row locally, then persist; reload on failure.
   async function patch(id, data) {
@@ -138,29 +142,55 @@ export default function MarketList() {
   // money is NOT charged again on the next requisition (market days only).
   const carryOver = (it) => patch(it.id, { market_day: otherDay, paid: true });
 
-  // Hand the day's fresh (unpaid) items to Requisitions as one request awaiting approval.
+  // The open (not-yet-paid) requisition this list was last sent as, if any.
+  const STATUS_LABEL = { not_paid: "Not paid", pending: "Pending", debit_pending: "Debit pending", paid: "Paid" };
+  const linkedReq = useMemo(() => {
+    const open = reqs.filter((r) => r.source_list === day && r.status !== "paid");
+    open.sort((a, b) => b.id - a.id);
+    return open[0] || null;
+  }, [reqs, day]);
+
+  // Send the day's fresh (unpaid) items to Requisitions — creating a new request,
+  // or UPDATING the one already linked to this list so edits don't duplicate it.
   async function sendToRequisition() {
     if (toBuy.length === 0) {
       setError(alreadyPaid.length ? `Everything on ${curLabel} was already paid for — nothing new to approve.` : "");
       return;
     }
+    const updating = !!linkedReq;
+    const description = `${curLabel} ${isVendor ? "order" : "shopping list"} — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}`;
+    const notes = toBuy.map((it) => `${it.name} ×${fmtQty(it.qty)}`).join(", ");
     if (!window.confirm(
-      `Send the ${curLabel} ${kindWord} — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}, ${money(dayTotal)} — to Requisitions for approval?`,
+      updating
+        ? `Update the ${curLabel} requisition (ERF #${linkedReq.id}) to ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}, ${money(dayTotal)}?`
+        : `Send the ${curLabel} ${kindWord} — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}, ${money(dayTotal)} — to Requisitions for approval?`,
     )) return;
     setSending(true);
     setError("");
     setSentMsg("");
     try {
-      await posApi.addRequisition({
-        date: todayIso(),
-        requested_by: currentStaff?.name || "Market run",
-        vendor_name: isVendor ? curLabel : "Market",
-        description: `${curLabel} ${isVendor ? "order" : "shopping list"} — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}`,
-        total_price: Math.round(dayTotal),
-        notes: toBuy.map((it) => `${it.name} ×${fmtQty(it.qty)}`).join(", "),
-        raised_by_staff_id: currentStaff?.id ?? null,
-      });
-      setSentMsg(`Sent the ${curLabel} ${kindWord} to Requisitions for approval.`);
+      if (updating) {
+        await posApi.updateRequisition(linkedReq.id, {
+          date: linkedReq.date,
+          description,
+          total_price: Math.round(dayTotal),
+          notes,
+        });
+        setSentMsg(`Updated the ${curLabel} requisition (ERF #${linkedReq.id}).`);
+      } else {
+        await posApi.addRequisition({
+          date: todayIso(),
+          requested_by: currentStaff?.name || "Market run",
+          vendor_name: isVendor ? curLabel : "Market",
+          source_list: day,
+          description,
+          total_price: Math.round(dayTotal),
+          notes,
+          raised_by_staff_id: currentStaff?.id ?? null,
+        });
+        setSentMsg(`Sent the ${curLabel} ${kindWord} to Requisitions for approval.`);
+      }
+      await loadReqs();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -226,14 +256,22 @@ export default function MarketList() {
               Print {curLabel}
             </button>
             <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={sendToRequisition} disabled={toBuy.length === 0 || sending}>
-              {sending ? "Sending…" : "Send for approval →"}
+              {sending ? "Saving…" : linkedReq ? "Update requisition →" : "Send for approval →"}
             </button>
           </div>
         </div>
 
+        {linkedReq && (
+          <div style={{ marginTop: 10, fontSize: 12.5, color: "var(--ink-soft)" }}>
+            Linked to requisition <strong style={{ color: "var(--ink)" }}>ERF #{linkedReq.id}</strong>
+            <span className="reason-tag" style={{ marginLeft: 6 }}>{STATUS_LABEL[linkedReq.status] || linkedReq.status}</span>
+            {" "}· edit the list and press <em>Update requisition</em> to re-sync it.
+          </div>
+        )}
+
         {sentMsg && (
           <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "#eaf1e5", color: "#3b5b31", fontSize: 13, fontWeight: 600 }}>
-            ✓ {sentMsg} <span style={{ fontWeight: 400 }}>Check the Requisitions tab to approve it.</span>
+            ✓ {sentMsg} <span style={{ fontWeight: 400 }}>Check the Requisitions tab.</span>
           </div>
         )}
 
