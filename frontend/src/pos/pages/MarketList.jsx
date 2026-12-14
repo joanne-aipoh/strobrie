@@ -123,7 +123,7 @@ export default function MarketList() {
         date: todayIso(),
         requested_by: currentStaff?.name || "Market run",
         vendor_name: "Market",
-        description: `${dayLabel} market list — ${dayList.length} item${dayList.length === 1 ? "" : "s"}`,
+        description: `${dayLabel} shopping list — ${dayList.length} item${dayList.length === 1 ? "" : "s"}`,
         total_price: Math.round(dayTotal),
         notes: `Shopping List · ${dayLabel}`,
         raised_by_staff_id: currentStaff?.id ?? null,
@@ -148,7 +148,7 @@ export default function MarketList() {
         </tr>`,
       )
       .join("");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Market list — ${dayLabel}</title>
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Shopping list — ${dayLabel}</title>
       <style>
         body{font-family:Georgia,'Times New Roman',serif;padding:28px;color:#2b1d22}
         h1{font-size:20px;margin:0 0 2px}
@@ -159,7 +159,7 @@ export default function MarketList() {
         tfoot td{font-weight:bold;border-top:2px solid #333;border-bottom:none}
         .line{margin-top:28px;font-size:13px;color:#555}
       </style></head><body>
-      <h1>Strobrie — ${dayLabel} market list</h1>
+      <h1>Strobrie — ${dayLabel} shopping list</h1>
       <div class="sub">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} &middot; ${dayList.length} item${dayList.length === 1 ? "" : "s"}</div>
       <table>
         <thead><tr><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Total</th></tr></thead>
@@ -169,7 +169,7 @@ export default function MarketList() {
       <div class="line">Prepared by ______________________ &nbsp;&nbsp; Approved by ______________________</div>
       </body></html>`;
     const w = window.open("", "_blank", "width=760,height=840");
-    if (!w) { setError("Allow pop-ups to print the market list."); return; }
+    if (!w) { setError("Allow pop-ups to print the shopping list."); return; }
     w.document.write(html);
     w.document.close();
     w.focus();
@@ -187,7 +187,7 @@ export default function MarketList() {
       {/* The actionable output: the day's shopping list, printable. */}
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0 }}>Market list</h3>
+          <h3 style={{ margin: 0 }}>Shopping list</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0, background: "#fff", color: "var(--rust)", border: "1px solid var(--rust)" }} onClick={printList} disabled={dayList.length === 0}>
               Print {DAYS.find((d) => d.key === day).label}
