@@ -319,18 +319,7 @@ export default function MarketList() {
                         {it.name}
                         {it.paid && <span className="reason-tag" style={{ marginLeft: 6, background: "#f3e4d6", color: "#8f3e1f" }}>paid</span>}
                       </td>
-                      <td style={{ textAlign: "right" }}>
-                        {it.paid ? fmtQty(it.qty) : (
-                          <input
-                            type="number" min="0" step="0.5"
-                            defaultValue={it.qty}
-                            key={it.qty}
-                            onBlur={(e) => { const v = Number(e.target.value || 0); if (v !== it.qty) patch(it.id, { qty: v }); }}
-                            style={{ ...cellInput, width: 62, textAlign: "right" }}
-                            title="How many to buy"
-                          />
-                        )}
-                      </td>
+                      <td style={{ textAlign: "right" }}>{fmtQty(it.qty)}</td>
                       <td style={{ textAlign: "right" }}>{money(it.price)}</td>
                       <td style={{ textAlign: "right", fontWeight: 600, color: it.paid ? "var(--ink-soft)" : "var(--ink)" }}>
                         {it.paid ? "—" : money(it.price * it.qty)}
