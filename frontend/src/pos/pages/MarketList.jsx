@@ -118,13 +118,12 @@ export default function MarketList() {
     setSending(true);
     setError("");
     setSentMsg("");
-    const lines = dayList.map((it) => `${it.name} ×${fmtQty(it.qty)}`).join(", ");
     try {
       await posApi.addRequisition({
         date: todayIso(),
         requested_by: currentStaff?.name || "Market run",
         vendor_name: "Market",
-        description: `${dayLabel} market list (${dayList.length} items): ${lines}`,
+        description: `${dayLabel} market list — ${dayList.length} item${dayList.length === 1 ? "" : "s"}`,
         total_price: Math.round(dayTotal),
         notes: `Shopping List · ${dayLabel}`,
         raised_by_staff_id: currentStaff?.id ?? null,
