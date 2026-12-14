@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { posApi } from "../posApi.js";
+import { usePosAuth } from "../PosAuthContext.jsx";
 
 const DAYS = [
   { key: "tuesday", label: "Tuesday" },
@@ -20,8 +21,13 @@ function fmtQty(q) {
 function esc(s) {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export default function MarketList() {
+  const { currentStaff } = usePosAuth();
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
   const [day, setDay] = useState("tuesday"); // which market list to view/print
@@ -31,6 +37,9 @@ export default function MarketList() {
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmingId, setConfirmingId] = useState(null);
+  const [query, setQuery] = useState(""); // catalog search
+  const [sending, setSending] = useState(false);
+  const [sentMsg, setSentMsg] = useState("");
 
   function load() {
     return posApi.marketItems().then(setItems).catch((e) => setError(e.message));
@@ -82,17 +91,51 @@ export default function MarketList() {
 
   const grouped = useMemo(() => {
     if (!items) return [];
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? items.filter((it) => (`${it.name} ${it.category}`).toLowerCase().includes(q))
+      : items;
     const by = {};
-    items.forEach((it) => {
+    list.forEach((it) => {
       const c = it.category || "Other";
       (by[c] = by[c] || []).push(it);
     });
     return Object.entries(by).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [items]);
+  }, [items, query]);
+  const matchCount = useMemo(() => grouped.reduce((s, [, l]) => s + l.length, 0), [grouped]);
 
   const neededFor = (d) => (items || []).filter((it) => it.status === "needed" && it.market_day === d);
   const dayList = neededFor(day);
   const dayTotal = dayList.reduce((s, it) => s + it.price * it.qty, 0);
+
+  // Hand the day's "needed" list to Requisitions as one request awaiting approval.
+  async function sendToRequisition() {
+    const dayLabel = DAYS.find((d) => d.key === day).label;
+    if (dayList.length === 0) return;
+    if (!window.confirm(
+      `Send the ${dayLabel} list — ${dayList.length} item${dayList.length === 1 ? "" : "s"}, ${money(dayTotal)} — to Requisitions for approval?`,
+    )) return;
+    setSending(true);
+    setError("");
+    setSentMsg("");
+    const lines = dayList.map((it) => `${it.name} ×${fmtQty(it.qty)}`).join(", ");
+    try {
+      await posApi.addRequisition({
+        date: todayIso(),
+        requested_by: currentStaff?.name || "Market run",
+        vendor_name: "Market",
+        description: `${dayLabel} market list (${dayList.length} items): ${lines}`,
+        total_price: Math.round(dayTotal),
+        notes: `Shopping List · ${dayLabel}`,
+        raised_by_staff_id: currentStaff?.id ?? null,
+      });
+      setSentMsg(`Sent the ${dayLabel} list to Requisitions for approval.`);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSending(false);
+    }
+  }
 
   function printList() {
     const dayLabel = DAYS.find((d) => d.key === day).label;
@@ -146,10 +189,21 @@ export default function MarketList() {
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <h3 style={{ margin: 0 }}>Market list</h3>
-          <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={printList} disabled={dayList.length === 0}>
-            Print {DAYS.find((d) => d.key === day).label}
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0, background: "#fff", color: "var(--rust)", border: "1px solid var(--rust)" }} onClick={printList} disabled={dayList.length === 0}>
+              Print {DAYS.find((d) => d.key === day).label}
+            </button>
+            <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={sendToRequisition} disabled={dayList.length === 0 || sending}>
+              {sending ? "Sending…" : "Send for approval →"}
+            </button>
+          </div>
         </div>
+
+        {sentMsg && (
+          <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "#eaf1e5", color: "#3b5b31", fontSize: 13, fontWeight: 600 }}>
+            ✓ {sentMsg} <span style={{ fontWeight: 400 }}>Check the Requisitions tab to approve it.</span>
+          </div>
+        )}
 
         <div style={{ display: "flex", gap: 8, marginTop: 10, marginBottom: 12, flexWrap: "wrap" }}>
           {DAYS.map((d) => {
@@ -210,6 +264,26 @@ export default function MarketList() {
           </button>
         </div>
 
+        {items.length > 0 && (
+          <div style={{ position: "relative", marginTop: 12 }}>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search items…"
+              style={{ ...field, paddingRight: query ? 64 : 10 }}
+            />
+            {query && (
+              <button
+                className="link-btn"
+                onClick={() => setQuery("")}
+                style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", color: "var(--ink-soft)", fontSize: 12.5 }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+
         {showAdd && (
           <form onSubmit={addItem} style={{ background: "var(--cream-2)", borderRadius: 8, padding: 12, marginTop: 12 }}>
             <div className="form-grid">
@@ -231,6 +305,8 @@ export default function MarketList() {
 
         {items.length === 0 ? (
           <div className="empty-note" style={{ marginTop: 12 }}>No items yet. Add what you buy at market, or send Claude your list to pre-load it.</div>
+        ) : matchCount === 0 ? (
+          <div className="empty-note" style={{ marginTop: 12 }}>No items match “{query}”.</div>
         ) : (
           grouped.map(([cat, list]) => (
             <div key={cat} style={{ marginTop: 14 }}>
