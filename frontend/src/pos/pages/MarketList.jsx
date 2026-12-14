@@ -50,6 +50,13 @@ export default function MarketList() {
   const [query, setQuery] = useState(""); // catalog search
   const [sending, setSending] = useState(false);
   const [sentMsg, setSentMsg] = useState("");
+  const [expanded, setExpanded] = useState(() => new Set()); // which catalog categories are open
+
+  const toggleCat = (cat) => setExpanded((prev) => {
+    const n = new Set(prev);
+    n.has(cat) ? n.delete(cat) : n.add(cat);
+    return n;
+  });
 
   function load() {
     return posApi.marketItems().then(setItems).catch((e) => setError(e.message));
@@ -150,7 +157,7 @@ export default function MarketList() {
         vendor_name: isVendor ? curLabel : "Market",
         description: `${curLabel} ${isVendor ? "order" : "shopping list"} — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}`,
         total_price: Math.round(dayTotal),
-        notes: `Shopping List · ${curLabel}`,
+        notes: toBuy.map((it) => `${it.name} ×${fmtQty(it.qty)}`).join(", "),
         raised_by_staff_id: currentStaff?.id ?? null,
       });
       setSentMsg(`Sent the ${curLabel} ${kindWord} to Requisitions for approval.`);
@@ -358,10 +365,27 @@ export default function MarketList() {
         ) : matchCount === 0 ? (
           <div className="empty-note" style={{ marginTop: 12 }}>No items match “{query}”.</div>
         ) : (
-          grouped.map(([cat, list]) => (
+          grouped.map(([cat, list]) => {
+            const open = query.trim() ? true : expanded.has(cat);
+            const neededHere = list.filter((it) => it.status === "needed").length;
+            return (
             <div key={cat} style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-soft)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>{cat}</div>
-              {list.map((it) => {
+              <button
+                onClick={() => toggleCat(cat)}
+                disabled={!!query.trim()}
+                style={{
+                  display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left",
+                  background: "none", border: "none", padding: "4px 0", cursor: query.trim() ? "default" : "pointer",
+                  fontSize: 12, fontWeight: 700, color: "var(--ink-soft)", textTransform: "uppercase", letterSpacing: 0.5,
+                  borderBottom: "1px solid var(--line)", marginBottom: open ? 6 : 0,
+                }}
+              >
+                <span style={{ fontSize: 10, color: "var(--rust)", width: 10 }}>{open ? "▾" : "▸"}</span>
+                <span style={{ flex: 1 }}>{cat}</span>
+                {neededHere > 0 && <span className="reason-tag" style={{ textTransform: "none", letterSpacing: 0 }}>{neededHere} needed</span>}
+                <span style={{ color: "var(--line-strong, #b9a89a)", fontWeight: 600 }}>{list.length}</span>
+              </button>
+              {open && list.map((it) => {
                 const needed = it.status === "needed";
                 return (
                   <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "7px 0", borderBottom: "1px solid var(--line)" }}>
@@ -426,7 +450,8 @@ export default function MarketList() {
                 );
               })}
             </div>
-          ))
+            );
+          })
         )}
       </div>
     </>

@@ -302,8 +302,16 @@ export default function Requisitions() {
                             <div style={{ fontSize: 12, color: "var(--ink-soft)", marginBottom: 6 }}>
                               ERF #{r.id}
                               {r.status === "paid" && r.paid_date ? ` · paid ${fmtDate(r.paid_date)}` : ""}
-                              {r.notes ? ` · “${r.notes}”` : ""}
                             </div>
+                            {r.notes && (
+                              <div style={{ fontSize: 12.5, color: "var(--ink)", marginBottom: 8, lineHeight: 1.6 }}>
+                                {r.notes.includes("×") ? (
+                                  <><span style={{ fontWeight: 700, color: "var(--ink-soft)" }}>Items: </span>{r.notes}</>
+                                ) : (
+                                  <span style={{ color: "var(--ink-soft)" }}>“{r.notes}”</span>
+                                )}
+                              </div>
+                            )}
                             {confirmingId === r.id ? (
                               <div style={{ fontSize: 12.5 }}>
                                 Delete this requisition?{" "}
