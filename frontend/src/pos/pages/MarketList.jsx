@@ -1,11 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { posApi } from "../posApi.js";
 import { usePosAuth } from "../PosAuthContext.jsx";
 
+// The two weekly market days…
 const DAYS = [
   { key: "tuesday", label: "Tuesday" },
   { key: "thursday", label: "Thursday" },
 ];
+// …plus standing vendors you place orders with. Each gets its own tab.
+const VENDORS = [
+  { key: "farmfrost", label: "Farmfrost" },
+  { key: "rosla", label: "Rosla" },
+  { key: "ejor", label: "Ejor Bakers" },
+];
+const LISTS = [...DAYS, ...VENDORS];
+const isVendorKey = (k) => VENDORS.some((v) => v.key === k);
+const listLabel = (k) => (LISTS.find((l) => l.key === k) || {}).label || k;
 
 const label = { fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 3, display: "block" };
 const field = { width: "100%", padding: "8px 10px", fontSize: 14, border: "1px solid var(--line)", borderRadius: 8, background: "#fff", boxSizing: "border-box" };
@@ -109,24 +119,26 @@ export default function MarketList() {
   const toBuy = dayList.filter((it) => !it.paid);        // fresh — counts toward budget & requisition
   const alreadyPaid = dayList.filter((it) => it.paid);    // carried from a paid run — don't re-charge
   const dayTotal = toBuy.reduce((s, it) => s + it.price * it.qty, 0);
-  const otherDay = day === "tuesday" ? "thursday" : "tuesday";
-  const otherLabel = DAYS.find((d) => d.key === otherDay).label;
+  const isVendor = isVendorKey(day);                      // vendor order vs weekly market day
+  const curLabel = listLabel(day);
+  const kindWord = isVendor ? "order" : "list";           // "Farmfrost order" vs "Tuesday list"
+  const otherDay = day === "tuesday" ? "thursday" : "tuesday"; // carry target (market days only)
+  const otherLabel = listLabel(otherDay);
 
   // Confirm a purchase: item leaves the list, back to In stock.
   const markBought = (it) => patch(it.id, { status: "in_stock", paid: false });
   // Not found at market: move to the other day, flagged already-paid so its
-  // money is NOT charged again on the next requisition.
+  // money is NOT charged again on the next requisition (market days only).
   const carryOver = (it) => patch(it.id, { market_day: otherDay, paid: true });
 
   // Hand the day's fresh (unpaid) items to Requisitions as one request awaiting approval.
   async function sendToRequisition() {
-    const dayLabel = DAYS.find((d) => d.key === day).label;
     if (toBuy.length === 0) {
-      setError(alreadyPaid.length ? `Everything on ${dayLabel} was already paid for — nothing new to approve.` : "");
+      setError(alreadyPaid.length ? `Everything on ${curLabel} was already paid for — nothing new to approve.` : "");
       return;
     }
     if (!window.confirm(
-      `Send the ${dayLabel} list — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}, ${money(dayTotal)} — to Requisitions for approval?`,
+      `Send the ${curLabel} ${kindWord} — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}, ${money(dayTotal)} — to Requisitions for approval?`,
     )) return;
     setSending(true);
     setError("");
@@ -135,13 +147,13 @@ export default function MarketList() {
       await posApi.addRequisition({
         date: todayIso(),
         requested_by: currentStaff?.name || "Market run",
-        vendor_name: "Market",
-        description: `${dayLabel} shopping list — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}`,
+        vendor_name: isVendor ? curLabel : "Market",
+        description: `${curLabel} ${isVendor ? "order" : "shopping list"} — ${toBuy.length} item${toBuy.length === 1 ? "" : "s"}`,
         total_price: Math.round(dayTotal),
-        notes: `Shopping List · ${dayLabel}`,
+        notes: `Shopping List · ${curLabel}`,
         raised_by_staff_id: currentStaff?.id ?? null,
       });
-      setSentMsg(`Sent the ${dayLabel} list to Requisitions for approval.`);
+      setSentMsg(`Sent the ${curLabel} ${kindWord} to Requisitions for approval.`);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -150,7 +162,8 @@ export default function MarketList() {
   }
 
   function printList() {
-    const dayLabel = DAYS.find((d) => d.key === day).label;
+    const dayLabel = curLabel;
+    const sheetKind = isVendor ? "order" : "shopping list";
     const rows = dayList
       .map(
         (it) => `<tr>
@@ -161,7 +174,7 @@ export default function MarketList() {
         </tr>`,
       )
       .join("");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Shopping list — ${dayLabel}</title>
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${dayLabel} ${sheetKind}</title>
       <style>
         body{font-family:Georgia,'Times New Roman',serif;padding:28px;color:#2b1d22}
         h1{font-size:20px;margin:0 0 2px}
@@ -172,7 +185,7 @@ export default function MarketList() {
         tfoot td{font-weight:bold;border-top:2px solid #333;border-bottom:none}
         .line{margin-top:28px;font-size:13px;color:#555}
       </style></head><body>
-      <h1>Strobrie — ${dayLabel} shopping list</h1>
+      <h1>Strobrie — ${dayLabel} ${sheetKind}</h1>
       <div class="sub">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} &middot; ${dayList.length} item${dayList.length === 1 ? "" : "s"}</div>
       <table>
         <thead><tr><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Total</th></tr></thead>
@@ -203,7 +216,7 @@ export default function MarketList() {
           <h3 style={{ margin: 0 }}>Shopping list</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0, background: "#fff", color: "var(--rust)", border: "1px solid var(--rust)" }} onClick={printList} disabled={dayList.length === 0}>
-              Print {DAYS.find((d) => d.key === day).label}
+              Print {curLabel}
             </button>
             <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={sendToRequisition} disabled={toBuy.length === 0 || sending}>
               {sending ? "Sending…" : "Send for approval →"}
@@ -217,28 +230,31 @@ export default function MarketList() {
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 8, marginTop: 10, marginBottom: 12, flexWrap: "wrap" }}>
-          {DAYS.map((d) => {
+        <div style={{ display: "flex", gap: 8, marginTop: 10, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+          {LISTS.map((d, i) => {
             const n = neededFor(d.key).length;
             const on = day === d.key;
+            const firstVendor = i === DAYS.length;
             return (
-              <button
-                key={d.key}
-                onClick={() => setDay(d.key)}
-                style={{
-                  padding: "6px 14px", fontSize: 13.5, borderRadius: 999, cursor: "pointer", fontWeight: on ? 700 : 500,
-                  border: "1px solid " + (on ? "var(--rust)" : "var(--line)"),
-                  background: on ? "var(--rust)" : "#fff", color: on ? "#fff" : "var(--ink)",
-                }}
-              >
-                {d.label}{n > 0 ? ` · ${n}` : ""}
-              </button>
+              <Fragment key={d.key}>
+                {firstVendor && <span style={{ width: 1, alignSelf: "stretch", background: "var(--line)", margin: "2px 2px" }} aria-hidden />}
+                <button
+                  onClick={() => setDay(d.key)}
+                  style={{
+                    padding: "6px 14px", fontSize: 13.5, borderRadius: 999, cursor: "pointer", fontWeight: on ? 700 : 500,
+                    border: "1px solid " + (on ? "var(--rust)" : "var(--line)"),
+                    background: on ? "var(--rust)" : "#fff", color: on ? "#fff" : "var(--ink)",
+                  }}
+                >
+                  {d.label}{n > 0 ? ` · ${n}` : ""}
+                </button>
+              </Fragment>
             );
           })}
         </div>
 
         {dayList.length === 0 ? (
-          <div className="empty-note">Nothing marked “Needed” for {DAYS.find((d) => d.key === day).label} yet.</div>
+          <div className="empty-note">Nothing marked “Needed” for {curLabel} yet.</div>
         ) : (
           <>
             <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 8 }}>
@@ -263,12 +279,14 @@ export default function MarketList() {
                         {it.paid ? "—" : money(it.price * it.qty)}
                       </td>
                       <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        <button className="link-btn" style={{ color: "#3b5b31", fontWeight: 700 }} onClick={() => markBought(it)} title="Confirm bought — removes it from the list">
-                          ✓ Bought
+                        <button className="link-btn" style={{ color: "#3b5b31", fontWeight: 700 }} onClick={() => markBought(it)} title={isVendor ? "Confirm received — removes it from the list" : "Confirm bought — removes it from the list"}>
+                          ✓ {isVendor ? "Done" : "Bought"}
                         </button>
-                        <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={it.paid ? `Still not found — carry to ${otherLabel} (stays already-paid)` : `Not found — carry to ${otherLabel} (already paid)`}>
-                          ↪ {otherLabel.slice(0, 3)}
-                        </button>
+                        {!isVendor && (
+                          <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={it.paid ? `Still not found — carry to ${otherLabel} (stays already-paid)` : `Not found — carry to ${otherLabel} (already paid)`}>
+                            ↪ {otherLabel.slice(0, 3)}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -374,25 +392,18 @@ export default function MarketList() {
                       title="Usual price"
                     />
 
-                    {/* When needed: which market day + how many */}
+                    {/* When needed: which list (market day or vendor) + how many */}
                     {needed && (
                       <>
-                        <div style={{ display: "flex", gap: 4 }}>
-                          {DAYS.map((d) => (
-                            <button
-                              key={d.key}
-                              onClick={() => patch(it.id, { market_day: d.key })}
-                              style={{
-                                padding: "4px 9px", fontSize: 12, borderRadius: 7, cursor: "pointer",
-                                border: "1px solid " + (it.market_day === d.key ? "var(--rust)" : "var(--line)"),
-                                background: it.market_day === d.key ? "var(--rust)" : "#fff",
-                                color: it.market_day === d.key ? "#fff" : "var(--ink)", fontWeight: it.market_day === d.key ? 700 : 500,
-                              }}
-                            >
-                              {d.label.slice(0, 3)}
-                            </button>
-                          ))}
-                        </div>
+                        <select
+                          value={it.market_day}
+                          onChange={(e) => patch(it.id, { market_day: e.target.value })}
+                          style={{ ...cellInput, width: "auto", cursor: "pointer" }}
+                          title="Which list this goes on"
+                        >
+                          {DAYS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+                          {VENDORS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
+                        </select>
                         <input
                           type="number" min="0" step="0.5"
                           defaultValue={it.qty}
