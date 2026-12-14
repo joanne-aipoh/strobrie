@@ -206,12 +206,23 @@ export default function MarketList() {
     const dateStr = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
     // Layout (CSS pixels, drawn at 2x for crisp text).
-    const W = 760;
-    const PAD = 36;
+    // Longer lists split into two balanced columns so the sheet is wide, not tall.
+    const PAD = 40;
     const ROW_H = 44;
-    const headTop = PAD + 74; // y of the table header row baseline area
+    const nCols = dayList.length > 5 ? 2 : 1;
+    const colGap = 60;
+    const colW = nCols === 2 ? 540 : 688;
+    const W = PAD * 2 + colW * nCols + colGap * (nCols - 1);
+
+    // Split the items into balanced columns (left fills first).
+    const per = Math.ceil(dayList.length / nCols);
+    const columns = [];
+    for (let c = 0; c < nCols; c++) columns.push(dayList.slice(c * per, c * per + per));
+    const maxRows = Math.max(1, ...columns.map((c) => c.length));
+
+    const headTop = PAD + 74; // table header baseline band
     const rowsTop = headTop + ROW_H;
-    const footTop = rowsTop + dayList.length * ROW_H;
+    const footTop = rowsTop + maxRows * ROW_H;
     const H = footTop + ROW_H + 84;
 
     const scale = 2;
@@ -226,16 +237,11 @@ export default function MarketList() {
     const muted = "#6b6b6b";
     const line = "#ddd";
     const serif = "Georgia, 'Times New Roman', serif";
+    const rowFont = `600 18px ${serif}`;
 
     // Background
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, W, H);
-
-    // Column right edges / left edge
-    const xItem = PAD;
-    const xQty = 468;
-    const xUnit = 604;
-    const xTotal = W - PAD;
 
     // Title
     ctx.fillStyle = ink;
@@ -249,60 +255,70 @@ export default function MarketList() {
     ctx.font = `17px ${serif}`;
     ctx.fillText(`${dateStr} · ${dayList.length} item${dayList.length === 1 ? "" : "s"}`, PAD, PAD + 52);
 
-    // Header row
-    ctx.fillStyle = ink;
-    ctx.font = `bold 18px ${serif}`;
-    ctx.textAlign = "left";
-    ctx.fillText("Item", xItem, headTop + 22);
-    ctx.textAlign = "right";
-    ctx.fillText("Qty", xQty, headTop + 22);
-    ctx.fillText("Unit price", xUnit, headTop + 22);
-    ctx.fillText("Total", xTotal, headTop + 22);
-    // Header underline (heavier)
-    ctx.strokeStyle = "#333";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(PAD, headTop + ROW_H - 6);
-    ctx.lineTo(W - PAD, headTop + ROW_H - 6);
-    ctx.stroke();
+    // Draw one column of the table at horizontal offset baseX.
+    function drawColumn(colItems, baseX) {
+      const xItem = baseX;
+      const xTotal = baseX + colW;
+      const xUnit = baseX + colW - 120;
+      const xQty = baseX + colW - 250;
 
-    // Rows (bigger, bolder for easy reading)
-    const rowFont = `600 18px ${serif}`;
-    dayList.forEach((it, i) => {
-      const y = rowsTop + i * ROW_H + 26;
-      ctx.font = rowFont;
+      // Header
       ctx.fillStyle = ink;
+      ctx.font = `bold 18px ${serif}`;
       ctx.textAlign = "left";
-      let nameText = it.name;
-      // clip very long names so they don't overlap the Qty column
-      const maxNameW = xQty - 80 - xItem;
-      while (ctx.measureText(nameText).width > maxNameW && nameText.length > 4) {
-        nameText = nameText.slice(0, -2);
-      }
-      if (nameText !== it.name) nameText = nameText.replace(/…?$/, "…");
-      ctx.fillText(nameText, xItem, y);
-      if (it.paid) {
-        const nw = ctx.measureText(nameText).width;
-        ctx.fillStyle = rust;
-        ctx.font = `13px ${serif}`;
-        ctx.fillText("(paid)", xItem + nw + 8, y);
-        ctx.font = rowFont;
-      }
-      ctx.fillStyle = ink;
+      ctx.fillText("Item", xItem, headTop + 22);
       ctx.textAlign = "right";
-      ctx.fillText(fmtQty(it.qty), xQty, y);
-      ctx.fillText(money(it.price), xUnit, y);
-      ctx.fillText(it.paid ? "paid" : money(it.price * it.qty), xTotal, y);
-      // row separator
-      ctx.strokeStyle = line;
-      ctx.lineWidth = 1;
+      ctx.fillText("Qty", xQty, headTop + 22);
+      ctx.fillText("Unit price", xUnit, headTop + 22);
+      ctx.fillText("Total", xTotal, headTop + 22);
+      ctx.strokeStyle = "#333";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(PAD, rowsTop + i * ROW_H + ROW_H - 8);
-      ctx.lineTo(W - PAD, rowsTop + i * ROW_H + ROW_H - 8);
+      ctx.moveTo(xItem, headTop + ROW_H - 6);
+      ctx.lineTo(xTotal, headTop + ROW_H - 6);
       ctx.stroke();
+
+      // Rows
+      colItems.forEach((it, i) => {
+        const y = rowsTop + i * ROW_H + 26;
+        ctx.font = rowFont;
+        ctx.fillStyle = ink;
+        ctx.textAlign = "left";
+        let nameText = it.name;
+        const maxNameW = xQty - 80 - xItem; // clip names so they don't hit the Qty column
+        while (ctx.measureText(nameText).width > maxNameW && nameText.length > 4) {
+          nameText = nameText.slice(0, -2);
+        }
+        if (nameText !== it.name) nameText = nameText.replace(/…?$/, "…");
+        ctx.fillText(nameText, xItem, y);
+        if (it.paid) {
+          const nw = ctx.measureText(nameText).width;
+          ctx.fillStyle = rust;
+          ctx.font = `13px ${serif}`;
+          ctx.fillText("(paid)", xItem + nw + 8, y);
+          ctx.font = rowFont;
+        }
+        ctx.fillStyle = ink;
+        ctx.textAlign = "right";
+        ctx.fillText(fmtQty(it.qty), xQty, y);
+        ctx.fillText(money(it.price), xUnit, y);
+        ctx.fillText(it.paid ? "paid" : money(it.price * it.qty), xTotal, y);
+        // row separator
+        ctx.strokeStyle = line;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(xItem, rowsTop + i * ROW_H + ROW_H - 8);
+        ctx.lineTo(xTotal, rowsTop + i * ROW_H + ROW_H - 8);
+        ctx.stroke();
+      });
+    }
+
+    columns.forEach((colItems, c) => {
+      const baseX = PAD + c * (colW + colGap);
+      drawColumn(colItems, baseX);
     });
 
-    // Footer total
+    // Footer total (spans the full width, right-aligned)
     const fy = footTop + 28;
     ctx.strokeStyle = "#333";
     ctx.lineWidth = 2;
@@ -313,8 +329,8 @@ export default function MarketList() {
     ctx.fillStyle = ink;
     ctx.font = `bold 19px ${serif}`;
     ctx.textAlign = "right";
-    ctx.fillText("Budget total", xUnit, fy);
-    ctx.fillText(money(dayTotal), xTotal, fy);
+    ctx.fillText("Budget total", W - PAD - 170, fy);
+    ctx.fillText(money(dayTotal), W - PAD, fy);
 
     // Signature line
     ctx.fillStyle = muted;
