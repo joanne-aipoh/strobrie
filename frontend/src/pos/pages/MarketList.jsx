@@ -28,9 +28,6 @@ function fmtQty(q) {
   const n = Number(q || 0);
   return Number.isInteger(n) ? String(n) : String(n);
 }
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-}
 function todayIso() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -203,45 +200,139 @@ export default function MarketList() {
     }
   }
 
-  function printList() {
+  function downloadList() {
     const dayLabel = curLabel;
     const sheetKind = isVendor ? "order" : "shopping list";
-    const rows = dayList
-      .map(
-        (it) => `<tr>
-          <td>${esc(it.name)}${it.paid ? ' <span style="color:#8f3e1f;font-size:11px">(already paid)</span>' : ""}</td>
-          <td style="text-align:right">${fmtQty(it.qty)}</td>
-          <td style="text-align:right">${money(it.price)}</td>
-          <td style="text-align:right">${it.paid ? "paid" : money(it.price * it.qty)}</td>
-        </tr>`,
-      )
-      .join("");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${dayLabel} ${sheetKind}</title>
-      <style>
-        body{font-family:Georgia,'Times New Roman',serif;padding:28px;color:#2b1d22}
-        h1{font-size:20px;margin:0 0 2px}
-        .sub{color:#666;margin-bottom:18px;font-size:13px}
-        table{width:100%;border-collapse:collapse}
-        th,td{padding:7px 8px;border-bottom:1px solid #ddd;font-size:13.5px}
-        th{text-align:left;border-bottom:2px solid #333}
-        tfoot td{font-weight:bold;border-top:2px solid #333;border-bottom:none}
-        .line{margin-top:28px;font-size:13px;color:#555}
-      </style></head><body>
-      <h1>Strobrie — ${dayLabel} ${sheetKind}</h1>
-      <div class="sub">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} &middot; ${dayList.length} item${dayList.length === 1 ? "" : "s"}</div>
-      <table>
-        <thead><tr><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit price</th><th style="text-align:right">Total</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="3" style="text-align:right">Budget total</td><td style="text-align:right">${money(dayTotal)}</td></tr></tfoot>
-      </table>
-      <div class="line">Prepared by ______________________ &nbsp;&nbsp; Approved by ______________________</div>
-      </body></html>`;
-    const w = window.open("", "_blank", "width=760,height=840");
-    if (!w) { setError("Allow pop-ups to print the shopping list."); return; }
-    w.document.write(html);
-    w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), 300);
+    const dateStr = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    // Layout (CSS pixels, drawn at 2x for crisp text).
+    const W = 760;
+    const PAD = 36;
+    const ROW_H = 34;
+    const headTop = PAD + 64; // y of the table header row baseline area
+    const rowsTop = headTop + ROW_H;
+    const footTop = rowsTop + dayList.length * ROW_H;
+    const H = footTop + ROW_H + 70;
+
+    const scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+
+    const ink = "#2b1d22";
+    const rust = "#8f3e1f";
+    const muted = "#6b6b6b";
+    const line = "#ddd";
+    const serif = "Georgia, 'Times New Roman', serif";
+
+    // Background
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, W, H);
+
+    // Column right edges / left edge
+    const xItem = PAD;
+    const xQty = 468;
+    const xUnit = 604;
+    const xTotal = W - PAD;
+
+    // Title
+    ctx.fillStyle = ink;
+    ctx.textBaseline = "alphabetic";
+    ctx.font = `bold 22px ${serif}`;
+    ctx.textAlign = "left";
+    ctx.fillText(`Strobrie — ${dayLabel} ${sheetKind}`, PAD, PAD + 20);
+
+    // Subtitle
+    ctx.fillStyle = muted;
+    ctx.font = `14px ${serif}`;
+    ctx.fillText(`${dateStr} · ${dayList.length} item${dayList.length === 1 ? "" : "s"}`, PAD, PAD + 44);
+
+    // Header row
+    ctx.fillStyle = ink;
+    ctx.font = `bold 14px ${serif}`;
+    ctx.textAlign = "left";
+    ctx.fillText("Item", xItem, headTop + 18);
+    ctx.textAlign = "right";
+    ctx.fillText("Qty", xQty, headTop + 18);
+    ctx.fillText("Unit price", xUnit, headTop + 18);
+    ctx.fillText("Total", xTotal, headTop + 18);
+    // Header underline (heavier)
+    ctx.strokeStyle = "#333";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(PAD, headTop + ROW_H - 4);
+    ctx.lineTo(W - PAD, headTop + ROW_H - 4);
+    ctx.stroke();
+
+    // Rows
+    ctx.font = `14px ${serif}`;
+    dayList.forEach((it, i) => {
+      const y = rowsTop + i * ROW_H + 18;
+      ctx.fillStyle = ink;
+      ctx.textAlign = "left";
+      let nameText = it.name;
+      // clip very long names so they don't overlap the Qty column
+      const maxNameW = xQty - 70 - xItem;
+      while (ctx.measureText(nameText).width > maxNameW && nameText.length > 4) {
+        nameText = nameText.slice(0, -2);
+      }
+      if (nameText !== it.name) nameText = nameText.replace(/…?$/, "…");
+      ctx.fillText(nameText, xItem, y);
+      if (it.paid) {
+        const nw = ctx.measureText(nameText).width;
+        ctx.fillStyle = rust;
+        ctx.font = `11px ${serif}`;
+        ctx.fillText("(paid)", xItem + nw + 6, y);
+        ctx.font = `14px ${serif}`;
+      }
+      ctx.fillStyle = ink;
+      ctx.textAlign = "right";
+      ctx.fillText(fmtQty(it.qty), xQty, y);
+      ctx.fillText(money(it.price), xUnit, y);
+      ctx.fillText(it.paid ? "paid" : money(it.price * it.qty), xTotal, y);
+      // row separator
+      ctx.strokeStyle = line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(PAD, rowsTop + i * ROW_H + ROW_H - 6);
+      ctx.lineTo(W - PAD, rowsTop + i * ROW_H + ROW_H - 6);
+      ctx.stroke();
+    });
+
+    // Footer total
+    const fy = footTop + 20;
+    ctx.strokeStyle = "#333";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(PAD, footTop);
+    ctx.lineTo(W - PAD, footTop);
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.font = `bold 14px ${serif}`;
+    ctx.textAlign = "right";
+    ctx.fillText("Budget total", xUnit, fy);
+    ctx.fillText(money(dayTotal), xTotal, fy);
+
+    // Signature line
+    ctx.fillStyle = muted;
+    ctx.font = `13px ${serif}`;
+    ctx.textAlign = "left";
+    ctx.fillText("Prepared by ______________________     Approved by ______________________", PAD, H - 28);
+
+    canvas.toBlob((blob) => {
+      if (!blob) { setError("Could not create the image. Try again."); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const safe = `${dayLabel}-${sheetKind}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      a.href = url;
+      a.download = `strobrie-${safe}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, "image/png");
   }
 
   if (items === null) return <p>Loading&hellip;</p>;
@@ -257,8 +348,8 @@ export default function MarketList() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <h3 style={{ margin: 0 }}>Shopping list</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0, background: "#fff", color: "var(--rust)", border: "1px solid var(--rust)" }} onClick={printList} disabled={dayList.length === 0}>
-              Print {curLabel}
+            <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0, background: "#fff", color: "var(--rust)", border: "1px solid var(--rust)" }} onClick={downloadList} disabled={dayList.length === 0}>
+              Download List
             </button>
             <button className="log-btn" style={{ whiteSpace: "nowrap", width: "auto", marginTop: 0 }} onClick={sendToRequisition} disabled={toBuy.length === 0 || sending}>
               {sending ? "Saving…" : linkedReq ? "Update requisition →" : "Send for approval →"}
