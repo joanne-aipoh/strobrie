@@ -24,9 +24,9 @@ class MarketItem(Base):
     category: Mapped[str] = mapped_column(String(40), default="")
     price: Mapped[int] = mapped_column(Integer, default=0)  # usual unit price, naira
     status: Mapped[str] = mapped_column(String(10), default="in_stock")  # in_stock | needed
-    market_day: Mapped[str] = mapped_column(String(10), default="tuesday")  # tuesday | thursday
+    market_day: Mapped[str] = mapped_column(String(10), default="general")  # general | farmfrost | rosla | ejor
     qty: Mapped[float] = mapped_column(Float, default=1)  # units to buy when needed
-    # Carried from the other market day after its run was already approved/paid:
-    # it still needs buying, but its money must NOT be charged to a new requisition.
+    # Legacy "already paid" flag (from the old two-day carry-over). No longer set
+    # by the UI now that the market list is a single "general" list.
     paid: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

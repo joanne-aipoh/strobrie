@@ -4,8 +4,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Status = Literal["in_stock", "needed"]
-# Which list an item belongs to: the two weekly market days, plus standing vendors.
-MarketDay = Literal["tuesday", "thursday", "farmfrost", "rosla", "ejor"]
+# Which list an item belongs to: the general weekly market list, plus standing
+# vendors. ("tuesday"/"thursday" are legacy keys, merged into "general".)
+MarketDay = Literal["general", "tuesday", "thursday", "farmfrost", "rosla", "ejor"]
 
 
 class MarketItemCreate(BaseModel):
@@ -14,7 +15,7 @@ class MarketItemCreate(BaseModel):
     category: str = Field(default="", max_length=40)
     price: int = Field(default=0, ge=0)
     status: Status = "in_stock"
-    market_day: MarketDay = "tuesday"
+    market_day: MarketDay = "general"
     qty: float = Field(default=1, ge=0)
     paid: bool = False
 

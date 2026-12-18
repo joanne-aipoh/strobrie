@@ -2,10 +2,9 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { posApi } from "../posApi.js";
 import { usePosAuth } from "../PosAuthContext.jsx";
 
-// The two weekly market days…
+// The general weekly market list…
 const DAYS = [
-  { key: "tuesday", label: "Tuesday" },
-  { key: "thursday", label: "Thursday" },
+  { key: "general", label: "General" },
 ];
 // …plus standing vendors you place orders with. Each gets its own tab.
 const VENDORS = [
@@ -37,7 +36,7 @@ export default function MarketList() {
   const { currentStaff } = usePosAuth();
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
-  const [day, setDay] = useState("tuesday"); // which market list to view/print
+  const [day, setDay] = useState("general"); // which market list to view/print
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
@@ -132,17 +131,15 @@ export default function MarketList() {
   const toBuy = dayList.filter((it) => !it.paid);        // fresh — counts toward budget & requisition
   const alreadyPaid = dayList.filter((it) => it.paid);    // carried from a paid run — don't re-charge
   const dayTotal = toBuy.reduce((s, it) => s + it.price * it.qty, 0);
-  const isVendor = isVendorKey(day);                      // vendor order vs weekly market day
+  const isVendor = isVendorKey(day);                      // vendor order vs weekly market list
   const curLabel = listLabel(day);
-  const kindWord = isVendor ? "order" : "list";           // "Farmfrost order" vs "Tuesday list"
-  const otherDay = day === "tuesday" ? "thursday" : "tuesday"; // carry target (market days only)
-  const otherLabel = listLabel(otherDay);
+  const kindWord = isVendor ? "order" : "list";           // "Farmfrost order" vs "General list"
 
   // Confirm a purchase: item leaves the list, back to In stock.
   const markBought = (it) => patch(it.id, { status: "in_stock", paid: false });
-  // Not found at market: move to the other day, flagged already-paid so its
-  // money is NOT charged again on the next requisition (market days only).
-  const carryOver = (it) => patch(it.id, { market_day: otherDay, paid: true });
+  // Didn't buy it at market: keep it on the list (still needed), unpaid, so it
+  // stays for the next run. Also clears any legacy carried-over "paid" flag.
+  const markNotBought = (it) => patch(it.id, { paid: false });
 
   // The open (not-yet-paid) requisition this list was last sent as, if any.
   const STATUS_LABEL = { not_paid: "Not paid", pending: "Pending", debit_pending: "Debit pending", paid: "Paid" };
@@ -449,8 +446,8 @@ export default function MarketList() {
                               ✓ {isVendor ? "Received" : "Bought"}
                             </button>
                             {!isVendor && (
-                              <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => carryOver(it)} title={it.paid ? `Still not found — carry to ${otherLabel} (stays already-paid)` : `Not found — carry to ${otherLabel} (already paid)`}>
-                                ↪ {otherLabel.slice(0, 3)}
+                              <button className="link-btn" style={{ marginLeft: 10, color: "var(--rust)" }} onClick={() => markNotBought(it)} title="Didn't buy it — keep it on the list for next time">
+                                ↪ Not bought
                               </button>
                             )}
                             <button className="link-btn" style={{ marginLeft: 10, color: "var(--ink-soft)" }} onClick={() => setListDelId(it.id)} title="Delete this item from the catalog permanently">
