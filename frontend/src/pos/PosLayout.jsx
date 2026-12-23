@@ -157,6 +157,7 @@ function PosShell() {
           )}
           {canManageOps && <NavLink to={posPath("/requisitions")}>Requisitions</NavLink>}
           {canManageOps && <NavLink to={posPath("/market")}>Shopping List</NavLink>}
+          {canManageOps && <NavLink to={posPath("/menu-sorter")}>Menu Sorter</NavLink>}
           {canManageOps && <NavLink to={posPath("/cash")}>Cash</NavLink>}
           {canManageOps && <NavLink to={posPath("/reports")}>Reports</NavLink>}
         </nav>
