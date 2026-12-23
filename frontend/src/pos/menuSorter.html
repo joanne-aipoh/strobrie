@@ -363,14 +363,12 @@ const priceText=v=>v.price?money(v.price):v.c?(v.k.v==='day'?money(v.c[0]):v.k.v
 function row(v){
   const id=v.sec+'/'+v.id;
   if(edit?.id===id)return form(edit);
-  const chips=v.c&&!v.k.p&&v.s!=='drop'?`<div class="ch" role="group" aria-label="Price for ${esc(v.name)}">${[['day','Day '+money(v.c[0])],['eve','Evening '+money(v.c[1])],['both','Both prices']].map(([a,t])=>`<button data-v="${a}" aria-pressed="${v.k.v===a}">${t}</button>`).join('')}</div>`:'';
-  const pr=v.c&&!v.k.p?(chips?'':money(v.c[0])+' day, '+money(v.c[1])+' evening'):money(v.price)||(priced(v)?'':'No price yet');
-  const ops=v.o.length?`<ul class="op">${v.o.map(x=>`<li>${esc(x.n)}<span>${esc(money(x.p))}</span></li>`).join('')}</ul>`:'',on=sel?.includes(id);
-  return`<article class="it s-${v.s}" data-id="${esc(id)}"><div><b>${esc(v.name)}</b>${pr?`<p class="pr">${esc(pr)}</p>`:''}${v.desc?`<p>${esc(money(v.desc))}</p>`:''}<p class="on">${v.from.length?`Merged from ${v.from.length} items`:v.isNew?'New item you added':'From '+[...v.m].map(x=>FROM[x]).join(', ')}</p>${ops}${chips}${sel||v.s==='drop'?'':`<label class="un">Goes under <select data-g>${opts(groupOf(v))}</select></label>`}${v.f&&v.s!=='drop'?`<p class="fl">Check: ${esc(v.f)}</p>`:''}</div>
+  const ops=v.o.length?`<ul class="op">${v.o.map(x=>`<li>${esc(x.n)}</li>`).join('')}</ul>`:'',on=sel?.includes(id);
+  return`<article class="it s-${v.s}" data-id="${esc(id)}"><div><b>${esc(v.name)}</b>${v.desc?`<p>${esc(v.desc)}</p>`:''}<p class="on">${v.from.length?`Merged from ${v.from.length} items`:v.isNew?'New item you added':'From '+[...v.m].map(x=>FROM[x]).join(', ')}</p>${ops}${sel||v.s==='drop'?'':`<label class="un">Goes under <select data-g>${opts(groupOf(v))}</select></label>`}${v.f&&v.s!=='drop'?`<p class="fl">Check: ${esc(v.f)}</p>`:''}</div>
 ${sel?`<div class="r"><button data-pk aria-pressed="${on}" aria-label="Select ${esc(v.name)} to merge">${on?'Selected':'Select'}</button></div></article>`:`<div class="r"><div class="seg" role="group" aria-label="${esc(v.name)}">${Object.entries(ST).map(([s,t])=>`<button data-s="${s}" aria-pressed="${v.s===s}">${t}</button>`).join('')}</div><button class="ed" data-e aria-label="Edit ${esc(v.name)}">Edit</button>${v.from.length?`<button class="ed" data-um aria-label="Unmerge ${esc(v.name)}">Unmerge</button>`:''}</div></article>`}`}
-const form=e=>`<form class="it" data-id="${esc(e.id)}"><label>Name<input id="fn" maxlength="120" required value="${esc(e.n)}"></label><label>Price<input id="fp" maxlength="200" placeholder="${esc(e.ph)}" value="${esc(e.p)}"></label><label>Description<textarea id="fd" maxlength="500" rows="2">${esc(e.d)}</textarea></label><fieldset><legend>Options, toppings or extras</legend>${(e.o||[]).map((x,i)=>`<div class="or"><input id="on${i}" maxlength="120" aria-label="Option ${i+1} name" placeholder="For example Nutella" value="${esc(x.n)}"><input id="op${i}" maxlength="200" aria-label="Option ${i+1} price" placeholder="+500" value="${esc(x.p)}"><button type="button" data-od="${i}" aria-label="Remove option ${i+1}">Remove</button></div>`).join('')}<div class="ch"><button type="button" data-oa>Add an option</button></div></fieldset><div class="ch"><button type="submit">${e.from?'Merge items':e.add?'Add to menu':'Save changes'}</button><button type="button" data-x>Cancel</button></div></form>`;
+const form=e=>`<form class="it" data-id="${esc(e.id)}"><label>Name<input id="fn" maxlength="120" required value="${esc(e.n)}"></label><label>Description<textarea id="fd" maxlength="500" rows="2">${esc(e.d)}</textarea></label><fieldset><legend>Options, toppings or extras</legend>${(e.o||[]).map((x,i)=>`<div class="or" style="grid-template-columns:minmax(0,1fr) auto"><input id="on${i}" maxlength="120" aria-label="Option ${i+1} name" placeholder="For example Nutella" value="${esc(x.n)}"><button type="button" data-od="${i}" aria-label="Remove option ${i+1}">Remove</button></div>`).join('')}<div class="ch"><button type="button" data-oa>Add an option</button></div></fieldset><div class="ch"><button type="submit">${e.from?'Merge items':e.add?'Add to menu':'Save changes'}</button><button type="button" data-x>Cancel</button></div></form>`;
 
-function match(v){return filter==='all'||(filter==='todo'?!v.s:filter==='check'?!!(v.s!=='drop'&&(v.f||v.c&&!v.k.v&&!v.k.p)):v.s===filter)}
+function match(v){return filter==='all'||(filter==='todo'?!v.s:filter==='check'?!!(v.s!=='drop'&&v.f):v.s===filter)}
 // What a filter shows is fixed when it is chosen, so a row doesn't jump away under the finger.
 function refilter(){shown=new Set(all().filter(match).map(v=>v.sec+'/'+v.id))}
 function draw(){
@@ -379,8 +377,6 @@ function draw(){
   $('tools').hidden=false;$('fil').hidden=false;$('tools').style.display=$('fil').style.display='';
   const t=q.trim().toLowerCase(),secs=t?SECS:GROUPS[tab].secs;
   let h='';
-  if(!t){const n=doubles().length;
-    if(n>1&&filter==='all'&&!sel)h+=`<section><div class="sh"><p style="margin:0">${n} items here have a day price and a higher evening price. Set them all at once:</p><div class="ch" style="margin:0"><button data-allv="day">Day</button><button data-allv="eve">Evening</button><button data-allv="both">Both</button></div></div></section>`}
   for(const s of secs){
     const vs=itemsOf(s).map(view).filter(v=>v.name&&shown.has(v.sec+'/'+v.id)&&(!t||(v.name+' '+v.desc+' '+v.o.map(x=>x.n).join(' ')+' '+T(s)).toLowerCase().includes(t)));
     const adding=edit?.add&&edit.id.startsWith(s.id+'/');
@@ -406,13 +402,12 @@ function tabsUI(){
   setHTML('fil',[['all','Show all'],['todo','To decide'],['keep','Keep'],['maybe','Maybe'],['drop','Drop'],['check','Needs checking']].map(([f,t])=>`<button data-f="${f}" aria-pressed="${filter===f}">${t}</button>`).join(''))}
 function setHTML(id,h){const e=$(id);if(e._h===h)return;const f=e.contains(document.activeElement)?[...e.children].indexOf(document.activeElement):-1,x=e.scrollLeft;e.innerHTML=e._h=h;e.scrollLeft=x;if(f>=0)e.children[f]?.focus({preventScroll:true})}
 const kept=()=>{const S=sections(),vs=all().filter(v=>v.s==='keep');return[...S,{id:'',n:'No section yet'}].map(g=>[g.n,SECS.map(s=>[T(s),vs.filter(v=>v.sec===s.id&&groupOf(v,S)===g.id),s.id]).filter(x=>x[1].length),g.id]).filter(x=>x[1].length)};
-const pt=v=>priceText(v)||(priced(v)?'':v.c?'Choose a price':'No price yet');
 function final(){
   $('tools').style.display=$('fil').style.display='none';
-  const K=kept(),need=K.flatMap(g=>g[1]).flatMap(s=>s[1]).filter(v=>!priced(v)).length;
+  const K=kept();
   const S=sections(),A=all().filter(v=>v.s!=='drop');
-  const man=`<section><div class="sh"><p style="margin:0">${K.length?`Only the items you marked Keep, under your new sections.${need?` ${need} still need a price.`:''}`:'Nothing kept yet. Items you mark Keep will build your new menu here.'}</p><div class="ch" style="margin:0"><button data-so aria-expanded="${secOpen}">${secOpen?'Done with sections':'Edit sections'}</button>${K.length?'<button class="go" id="copy">Copy menu as text</button>':''}</div></div>${secOpen?`<ul class="sl">${S.map((x,i)=>`<li data-sid="${esc(x.id)}"><b>${esc(x.n)} <small>${A.filter(v=>groupOf(v,S)===x.id).length} items</small></b><button data-mv="-1"${i?'':' disabled'} aria-label="Move ${esc(x.n)} up">Up</button><button data-mv="1"${i<S.length-1?'':' disabled'} aria-label="Move ${esc(x.n)} down">Down</button><button data-rn aria-label="Rename ${esc(x.n)}">Rename</button><button data-dl aria-label="Delete ${esc(x.n)}">Delete</button></li>`).join('')}</ul><button data-ns>Add a section</button>`:''}</section>`;
-  $('list').innerHTML=man+(K.length?`<div class="pv">${K.map(([g,ss,gid])=>`<h2>${esc(g)}${gid?` <button class="ed" data-rs="${esc(gid)}" aria-label="Rename ${esc(g)}">Rename</button>`:''}</h2>`+ss.map(([t,vs,tid])=>`<section>${t===g?'':`<h3>${esc(t)} <button class="ed" data-rt="${tid}" aria-label="Rename ${esc(t)}">Rename</button></h3>`}${vs.map(v=>`<div><b>${esc(v.name)}</b><span>${esc(pt(v))}</span></div>${v.desc?`<p>${esc(money(v.desc))}</p>`:''}${v.o.length?`<ul class="op">${v.o.map(x=>`<li>${esc(x.n)}<span>${esc(money(x.p))}</span></li>`).join('')}</ul>`:''}`).join('')}</section>`).join('')).join('')}</div>`:'')}
+  const man=`<section><div class="sh"><p style="margin:0">${K.length?'Only the items you marked Keep, under your new sections.':'Nothing kept yet. Items you mark Keep will build your new menu here.'}</p><div class="ch" style="margin:0"><button data-so aria-expanded="${secOpen}">${secOpen?'Done with sections':'Edit sections'}</button>${K.length?'<button class="go" id="copy">Copy menu as text</button>':''}</div></div>${secOpen?`<ul class="sl">${S.map((x,i)=>`<li data-sid="${esc(x.id)}"><b>${esc(x.n)} <small>${A.filter(v=>groupOf(v,S)===x.id).length} items</small></b><button data-mv="-1"${i?'':' disabled'} aria-label="Move ${esc(x.n)} up">Up</button><button data-mv="1"${i<S.length-1?'':' disabled'} aria-label="Move ${esc(x.n)} down">Down</button><button data-rn aria-label="Rename ${esc(x.n)}">Rename</button><button data-dl aria-label="Delete ${esc(x.n)}">Delete</button></li>`).join('')}</ul><button data-ns>Add a section</button>`:''}</section>`;
+  $('list').innerHTML=man+(K.length?`<div class="pv">${K.map(([g,ss,gid])=>`<h2>${esc(g)}${gid?` <button class="ed" data-rs="${esc(gid)}" aria-label="Rename ${esc(g)}">Rename</button>`:''}</h2>`+ss.map(([t,vs,tid])=>`<section>${t===g?'':`<h3>${esc(t)} <button class="ed" data-rt="${tid}" aria-label="Rename ${esc(t)}">Rename</button></h3>`}${vs.map(v=>`<div><b>${esc(v.name)}</b></div>${v.desc?`<p>${esc(v.desc)}</p>`:''}${v.o.length?`<ul class="op">${v.o.map(x=>`<li>${esc(x.n)}</li>`).join('')}</ul>`:''}`).join('')}</section>`).join('')).join('')}</div>`:'')}
 
 let secOpen=false,ask=null; // ask: what the name box is for, {id} to rename or {to:[[sec,item]]} to create and move
 function openName(a,title,val=''){ask=a;$('dt').textContent=title;$('dn').value=val;$('dlg').showModal();$('dn').focus()}
@@ -452,14 +447,13 @@ const find=id=>{const j=id.indexOf('/'),s=SECS.find(x=>x.id===id.slice(0,j));ret
 // Options lose the words every merged item shares: Butter Pancakes, Nutella Pancakes become Butter, Nutella.
 function short(ns){const w=ns.map(n=>n.split(' ')),m=Math.min(...w.map(x=>x.length)),eq=f=>w.every(x=>f(x).replace(/,$/,'')===f(w[0]).replace(/,$/,''));let a=0,b=0;
   while(b<m-1&&eq(x=>x[x.length-1-b]))b++;while(a+b<m&&eq(x=>x[a]))a++;const l=w[0].length;return[[...w[0].slice(0,a),...w[0].slice(l-b)].join(' ').replace(/,$/,''),w.map(x=>x.slice(a,x.length-b).join(' ')||'Plain')]}
-function sync(){if(!edit||!$('fn'))return;edit.n=$('fn').value;edit.p=$('fp').value;edit.d=$('fd').value;edit.o=(edit.o||[]).map((x,i)=>({n:$('on'+i).value,p:$('op'+i).value}))}
+function sync(){if(!edit||!$('fn'))return;edit.n=$('fn').value;edit.d=$('fd').value;edit.o=(edit.o||[]).map((x,i)=>({n:$('on'+i).value}))}
 function merge(){
   const vs=sel.map(find).filter(v=>v.name);if(vs.length<2)return;
-  const s=SECS.find(x=>x.id===vs[0].sec),[common,ns]=short(vs.map(v=>v.name)),price=v=>priceText(v)||(v.c?`Day ${money(v.c[0])} · Evening ${money(v.c[1])}`:'');
-  let o=vs.flatMap((v,i)=>v.o.length?v.o.map(x=>({...x})):[{n:ns[i],p:price(v)}]),p='';
-  if(o.every(x=>x.p===o[0].p)){p=o[0].p;o=o.map(x=>({n:x.n,p:''}))}
+  const s=SECS.find(x=>x.id===vs[0].sec),[common,ns]=short(vs.map(v=>v.name));
+  const o=vs.flatMap((v,i)=>v.o.length?v.o.map(x=>({n:x.n})):[{n:ns[i]}]);
   const ds=new Set(vs.map(v=>v.desc));
-  edit={add:1,from:vs.map(v=>v.sec+'/'+v.id),id:s.id+'/new-'+Date.now().toString(36),n:vs.length===itemsOf(s).map(view).filter(v=>v.name).length?T(s):common,p,d:ds.size===1?[...ds][0]:'',o,ph:'Leave empty if each option has its own price'};
+  edit={add:1,from:vs.map(v=>v.sec+'/'+v.id),id:s.id+'/new-'+Date.now().toString(36),n:vs.length===itemsOf(s).map(view).filter(v=>v.name).length?T(s):common,d:ds.size===1?[...ds][0]:'',o,ph:''};
   const gi=GROUPS.findIndex(g=>g.secs.includes(s));sel=null;tab=gi;q=$('q').value='';filter='all';refilter();draw();
   $('fn').closest('form').scrollIntoView({block:'center'});$('fn').focus({preventScroll:true})}
 function go(t){tab=t;if(t==='final')sel=null;q=$('q').value='';edit=null;refilter();draw();const y=$('bar').offsetTop;if(scrollY>y)scrollTo(0,$('bar').parentElement===document.body?document.querySelector('header').offsetHeight:0)}
@@ -469,7 +463,7 @@ document.addEventListener('click',e=>{
   if(D.tab!=null)return go(D.tab==='final'?'final':+D.tab);
   if(D.f){filter=D.f;edit=null;refilter();return draw()}
   if(b.id==='undo'){const l=undo.pop();if(l){put(l);refilter();if(!edit)draw();toast('Undone',!!undo.length)}return}
-  if(b.id==='copy'){const txt=kept().map(([g,ss])=>g.toUpperCase()+'\n\n'+ss.map(([t,vs])=>t+'\n'+vs.map(v=>`${v.name}  ${pt(v)}${v.desc?'\n  '+money(v.desc):''}${v.o.map(x=>`\n  - ${x.n}  ${money(x.p)}`).join('')}`).join('\n')).join('\n\n')).join('\n\n\n');
+  if(b.id==='copy'){const txt=kept().map(([g,ss])=>g.toUpperCase()+'\n\n'+ss.map(([t,vs])=>t+'\n'+vs.map(v=>`${v.name}${v.desc?'\n  '+v.desc:''}${v.o.map(x=>`\n  - ${x.n}`).join('')}`).join('\n')).join('\n\n')).join('\n\n\n');
     navigator.clipboard.writeText(txt).then(()=>toast('Menu copied',false),()=>toast('Copying was blocked. Select the text by hand.',false));return}
   if(D.rt)return openName({tid:D.rt},'Rename title',T(SECS.find(x=>x.id===D.rt)));
   if(D.rs)return openName({id:D.rs},'Rename section',sections().find(x=>x.id===D.rs).n);
@@ -488,7 +482,6 @@ document.addEventListener('click',e=>{
   if(D.od){sync();edit.o.splice(+D.od,1);draw();return $('fn').focus({preventScroll:true})}
   if('pk'in D){const i=art.dataset.id;sel=sel.includes(i)?sel.filter(x=>x!==i):[...sel,i];return patch()}
   if('um'in D){const v=find(art.dataset.id);change([[v.sec,v.id,{n:''}],...v.from.map(x=>[...x.split('/'),{in:''}])],v.name+' unmerged');refilter();return draw()}
-  if(D.allv){const l=doubles().map(i=>[i.sec,i.id,{v:D.allv}]);return change(l,`Set ${l.length} prices`)}
   if(D.all){const s=SECS.find(x=>x.id===sec),l=itemsOf(s).map(view).filter(v=>v.name&&shown.has(v.sec+'/'+v.id)).map(v=>[v.sec,v.id,{s:D.all}]);return change(l,`${ST[D.all]}: ${l.length} in ${T(s)}`)}
   if('add'in D){edit={add:1,id:sec+'/new-'+Date.now().toString(36),n:'',p:'',d:'',o:[],ph:'For example 9500'};draw();$('fn').focus();return}
   if('x'in D){edit=null;return draw()}
@@ -498,8 +491,8 @@ document.addEventListener('click',e=>{
   if(D.s){const s=v.s===D.s?'':D.s;change([[v.sec,v.id,{s}]],`${v.name}: ${s?ST[s]:'to decide'}`)}
   if(D.v)change([[v.sec,v.id,{v:v.k.v===D.v?'':D.v}]],`${v.name}: price set`)});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='df'){saveName();return $('dlg').close()}sync();const j=edit.id.indexOf('/'),s=edit.id.slice(0,j),i=edit.id.slice(j+1),n=$('fn').value.trim();if(!n)return;
-  const f={n,p:$('fp').value.trim(),d:$('fd').value.trim(),o:edit.o.map(x=>({n:x.n.trim(),p:x.p.trim()})).filter(x=>x.n)},it=SECS.find(x=>x.id===s).items.find(x=>x.id===i);
-  if(it&&!it.c&&f.p===it.p)f.p='';if(edit.add)f.s='keep';const add=edit.add;const from=edit.from||[],id=edit.id;if(from.length){f.from=from;f.g=groupOf(find(from[0]))}edit=null;change([[s,i,f],...from.map(x=>[...x.split('/'),{in:id}])],from.length?`${from.length} items merged into ${n}`:add?n+' added and kept':n+' updated');shown.add(id);draw()});
+  const f={n,d:$('fd').value.trim(),o:edit.o.map(x=>({n:x.n.trim()})).filter(x=>x.n)};
+  if(edit.add)f.s='keep';const add=edit.add;const from=edit.from||[],id=edit.id;if(from.length){f.from=from;f.g=groupOf(find(from[0]))}edit=null;change([[s,i,f],...from.map(x=>[...x.split('/'),{in:id}])],from.length?`${from.length} items merged into ${n}`:add?n+' added and kept':n+' updated');shown.add(id);draw()});
 document.addEventListener('input',e=>{if(e.target.id==='dn'||e.target.tagName==='SELECT')return;if(e.target.id==='q'){q=e.target.value;edit=null;if(q){filter='all';refilter()}draw()}else sync()});
 
 async function start(){
