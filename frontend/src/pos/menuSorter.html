@@ -334,7 +334,7 @@ const GROUPS=MENU.map(([name,secs])=>({name,secs:secs.map(([id,title,t])=>({id,t
   return{sec:id,id:n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),n,p:c?'':p,c,m,d,f}})}))}));
 const SECS=GROUPS.flatMap(g=>g.secs);
 // New menu sections. Saved as items of picks/_sec: n name, o order, x deleted. An item's own choice is its field g.
-const NEW=[['breakfast','Breakfast'],['lunch','Lunch'],['appetizers','Appetizers'],['drinks','Drinks'],['coffee','Coffee'],['baked','Baked'],['all-day','All Day Menu'],['preorder','Preorder']];
+const NEW=[['breakfast','All Day Breakfast'],['lunch','Lunch'],['appetizers','Appetizers'],['drinks','Drinks'],['coffee','Coffee'],['baked','Baked'],['all-day','All Day Menu'],['preorder','Preorder']];
 const START={breakfast:'pancakes french-toast waffles crepes eggs breakfast-sandwiches',lunch:'burgers wraps pasta',appetizers:'evening wings fries',drinks:'hot-tea iced-tea smoothies milkshakes juices lemonades mocktails cocktails shots beer schweppes',coffee:'hot-coffee iced-coffee iced-brews ice-blended not-coffee',baked:'cupcakes slices mini-cakes tubs mini-cheesecakes loaves brownies cookies rolls whole-cakes cheesecakes','all-day':'kids sides',preorder:'preorder'};
 const START_OF=Object.fromEntries(Object.entries(START).flatMap(([g,l])=>l.split(' ').map(x=>[x,g])));
 const ST={keep:'Keep',maybe:'Maybe',drop:'Drop'};
@@ -407,7 +407,7 @@ function final(){
   const K=kept();
   const S=sections(),A=all().filter(v=>v.s!=='drop');
   const man=`<section><div class="sh"><p style="margin:0">${K.length?'Only the items you marked Keep, under your new sections.':'Nothing kept yet. Items you mark Keep will build your new menu here.'}</p><div class="ch" style="margin:0"><button data-so aria-expanded="${secOpen}">${secOpen?'Done with sections':'Edit sections'}</button>${K.length?'<button class="go" id="copy">Copy menu as text</button>':''}</div></div>${secOpen?`<ul class="sl">${S.map((x,i)=>`<li data-sid="${esc(x.id)}"><b>${esc(x.n)} <small>${A.filter(v=>groupOf(v,S)===x.id).length} items</small></b><button data-mv="-1"${i?'':' disabled'} aria-label="Move ${esc(x.n)} up">Up</button><button data-mv="1"${i<S.length-1?'':' disabled'} aria-label="Move ${esc(x.n)} down">Down</button><button data-rn aria-label="Rename ${esc(x.n)}">Rename</button><button data-dl aria-label="Delete ${esc(x.n)}">Delete</button></li>`).join('')}</ul><button data-ns>Add a section</button>`:''}</section>`;
-  $('list').innerHTML=man+(K.length?`<div class="pv">${K.map(([g,ss,gid])=>`<h2>${esc(g)}${gid?` <button class="ed" data-rs="${esc(gid)}" aria-label="Rename ${esc(g)}">Rename</button>`:''}</h2>`+ss.map(([t,vs,tid])=>`<section>${t===g?'':`<h3>${esc(t)} <button class="ed" data-rt="${tid}" aria-label="Rename ${esc(t)}">Rename</button></h3>`}${vs.map(v=>`<div><b>${esc(v.name)}</b></div>${v.desc?`<p>${esc(v.desc)}</p>`:''}${v.o.length?`<ul class="op">${v.o.map(x=>`<li>${esc(x.n)}</li>`).join('')}</ul>`:''}`).join('')}</section>`).join('')).join('')}</div>`:'')}
+  $('list').innerHTML=man+(K.length?`<div class="pv">${K.map(([g,ss,gid])=>`<h2>${esc(g)}${gid?` <button class="ed" data-hmv="-1" data-hs="${esc(gid)}" aria-label="Move ${esc(g)} up">↑</button><button class="ed" data-hmv="1" data-hs="${esc(gid)}" aria-label="Move ${esc(g)} down">↓</button> <button class="ed" data-rs="${esc(gid)}" aria-label="Rename ${esc(g)}">Rename</button>`:''}</h2>`+ss.map(([t,vs,tid])=>`<section>${t===g||vs.length<2?'':`<h3>${esc(t)} <button class="ed" data-rt="${tid}" aria-label="Rename ${esc(t)}">Rename</button></h3>`}${vs.map(v=>`<div><b>${esc(v.name)}</b></div>${v.desc?`<p>${esc(v.desc)}</p>`:''}${v.o.length?`<ul class="op">${v.o.map(x=>`<li>${esc(x.n)}</li>`).join('')}</ul>`:''}`).join('')}</section>`).join('')).join('')}</div>`:'')}
 
 let secOpen=false,ask=null; // ask: what the name box is for, {id} to rename or {to:[[sec,item]]} to create and move
 function openName(a,title,val=''){ask=a;$('dt').textContent=title;$('dn').value=val;$('dlg').showModal();$('dn').focus()}
@@ -463,10 +463,11 @@ document.addEventListener('click',e=>{
   if(D.tab!=null)return go(D.tab==='final'?'final':+D.tab);
   if(D.f){filter=D.f;edit=null;refilter();return draw()}
   if(b.id==='undo'){const l=undo.pop();if(l){put(l);refilter();if(!edit)draw();toast('Undone',!!undo.length)}return}
-  if(b.id==='copy'){const txt=kept().map(([g,ss])=>g.toUpperCase()+'\n\n'+ss.map(([t,vs])=>t+'\n'+vs.map(v=>`${v.name}${v.desc?'\n  '+v.desc:''}${v.o.map(x=>`\n  - ${x.n}`).join('')}`).join('\n')).join('\n\n')).join('\n\n\n');
+  if(b.id==='copy'){const txt=kept().map(([g,ss])=>g.toUpperCase()+'\n\n'+ss.map(([t,vs])=>(vs.length>1?t+'\n':'')+vs.map(v=>`${v.name}${v.desc?'\n  '+v.desc:''}${v.o.map(x=>`\n  - ${x.n}`).join('')}`).join('\n')).join('\n')).join('\n\n\n');
     navigator.clipboard.writeText(txt).then(()=>toast('Menu copied',false),()=>toast('Copying was blocked. Select the text by hand.',false));return}
   if(D.rt)return openName({tid:D.rt},'Rename title',T(SECS.find(x=>x.id===D.rt)));
   if(D.rs)return openName({id:D.rs},'Rename section',sections().find(x=>x.id===D.rs).n);
+  if(D.hmv){const S=sections(),i=S.findIndex(x=>x.id===D.hs);if(i<0)return;const j=i+(+D.hmv);if(j<0||j>=S.length)return;const x=S[i];S.splice(i,1);S.splice(j,0,x);return change(S.map((y,k)=>['_sec',y.id,{o:k}]),x.n+' moved '+(+D.hmv<0?'up':'down'))}
   if('so'in D){secOpen=!secOpen;return draw()}
   if('ns'in D)return openName({to:[]},'Name the new section');
   const sid=b.closest('[data-sid]')?.dataset.sid;
