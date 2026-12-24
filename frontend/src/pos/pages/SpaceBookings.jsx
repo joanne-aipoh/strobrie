@@ -59,8 +59,8 @@ function timeRange(a, b) {
 // Fixed details printed on every invoice — kept in step with the Sell-page
 // receipt (CAFE + pay-to account). Bank = Moniepoint, Strobrie Limited.
 const CAFE = {
-  name: "Strobriē",
-  tagline: "by Joanne",
+  name: "Strobrie Cafe",
+  tagline: "",
   address: "HFIA Garden, Off Tafawa Balewa Way, Garki, Abuja",
   website: "www.strobrie.com",
   phones: "0809 070 1995 / 0802 912 5229",
@@ -133,7 +133,7 @@ function invoiceHtml(r) {
   <div class="top">
     <div class="biz">
       <div class="name">${esc(CAFE.name)}</div>
-      <div class="tag">${esc(CAFE.tagline)}</div>
+      ${CAFE.tagline ? `<div class="tag">${esc(CAFE.tagline)}</div>` : ""}
       <div class="meta">${esc(CAFE.address)}<br>${esc(CAFE.phones)}<br>${esc(CAFE.website)}</div>
     </div>
     <div class="inv">
