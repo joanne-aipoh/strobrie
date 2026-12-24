@@ -86,6 +86,7 @@ function invoiceHtml(r) {
   const evDate = r.date ? fmtDate(r.date) : "";
   const tr = timeRange(r.start_time, r.end_time);
   const detail = [r.event_type ? esc(r.event_type) : "", evDate, tr, r.guest_count != null ? `${r.guest_count} guests` : ""].filter(Boolean).join(" · ");
+  const depPct = fee > 0 && dep > 0 && dep < fee ? Math.round((dep / fee) * 100) : null;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invoice ${no} — ${esc(r.client_name || CAFE.name)}</title>
 <style>
@@ -155,7 +156,7 @@ function invoiceHtml(r) {
   </table>
   <div class="totals">
     <div class="row"><span>Space hire</span><span>${money(fee)}</span></div>
-    ${dep > 0 ? `<div class="row"><span>Deposit received</span><span>−${money(dep)}</span></div>` : ""}
+    ${dep > 0 ? `<div class="row"><span>Deposit received${depPct ? ` (${depPct}%)` : ""}</span><span>−${money(dep)}</span></div>` : ""}
     <div class="due"><span class="k">Balance due</span><span class="v">${money(bal)}</span></div>
   </div>
   ${paid ? `<div class="stamp paid">✓ PAID IN FULL</div>` : ""}
@@ -233,6 +234,12 @@ function toPayload(f) {
 
 const label = { fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 3, display: "block" };
 const field = { width: "100%", padding: "8px 10px", fontSize: 14, border: "1px solid var(--line)", borderRadius: 8, background: "#fff" };
+const pctChip = { flex: 1, padding: "5px 0", fontSize: 12, fontWeight: 700, border: "1px solid var(--line)", borderRadius: 7, background: "#fff", color: "var(--rust-dark)", cursor: "pointer" };
+
+// Naira amount for a percentage of the fee (e.g. 80% of ₦200,000).
+function pctAmount(fee, pct) {
+  return String(Math.round((Number(fee || 0) * Number(pct || 0)) / 100));
+}
 
 export default function SpaceBookings() {
   const [rows, setRows] = useState(null);
@@ -402,7 +409,16 @@ export default function SpaceBookings() {
             <div><label style={label}>Start time</label><input type="time" value={form.start_time} onChange={set("start_time")} style={field} /></div>
             <div><label style={label}>End time</label><input type="time" value={form.end_time} onChange={set("end_time")} style={field} /></div>
             <div><label style={label}>Space fee (₦)</label><input type="number" min="0" value={form.space_fee} onChange={set("space_fee")} style={field} placeholder="0" /></div>
-            <div><label style={label}>Deposit paid (₦)</label><input type="number" min="0" value={form.deposit_paid} onChange={set("deposit_paid")} style={field} placeholder="0" /></div>
+            <div><label style={label}>Deposit paid (₦)</label><input type="number" min="0" value={form.deposit_paid} onChange={(e) => setForm((f) => ({ ...f, deposit_paid: e.target.value, pay_pct: "" }))} style={field} placeholder="0" /></div>
+            <div>
+              <label style={label}>Pay %</label>
+              <input type="number" min="0" max="100" value={form.pay_pct ?? ""} onChange={(e) => { const p = e.target.value; setForm((f) => ({ ...f, pay_pct: p, deposit_paid: p === "" ? f.deposit_paid : pctAmount(f.space_fee, p) })); }} style={field} placeholder="any %, e.g. 80" />
+              <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                {[50, 80, 100].map((p) => (
+                  <button key={p} type="button" onClick={() => setForm((f) => ({ ...f, pay_pct: String(p), deposit_paid: pctAmount(f.space_fee, p) }))} style={pctChip}>{p}%</button>
+                ))}
+              </div>
+            </div>
             <div><label style={label}>Balance due</label><div style={{ ...field, background: "var(--cream)", fontWeight: 700, color: "var(--rust-dark)" }}>{money(formBalance)}</div></div>
             <div>
               <label style={label}>Payment status</label>
