@@ -56,6 +56,137 @@ function timeRange(a, b) {
   return a && b ? `${t(a)} – ${t(b)}` : t(a) || t(b);
 }
 
+// Fixed details printed on every invoice — kept in step with the Sell-page
+// receipt (CAFE + pay-to account). Bank = Moniepoint, Strobrie Limited.
+const CAFE = {
+  name: "Strobriē",
+  tagline: "by Joanne",
+  address: "HFIA Garden, Off Tafawa Balewa Way, Garki, Abuja",
+  website: "www.strobrie.com",
+  phones: "0809 070 1995 / 0802 912 5229",
+};
+// TEMP (24 Dec 2026): invoices use the Providus account on request. The Sell
+// receipt still uses the Moniepoint account — revert here to switch back.
+const BANK = { account: "1304374420", name: "Strobrie Ltd", bank: "Providus" };
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+// A full, standalone A4 invoice document (its own styles, system serif so it
+// needs no network) built from one booking row.
+function invoiceHtml(r) {
+  const fee = r.space_fee || 0;
+  const dep = r.deposit_paid || 0;
+  const paid = r.status === "paid";
+  const free = r.status === "free";
+  const bal = paid || free ? 0 : Math.max(fee - dep, 0);
+  const no = "SB-" + String(r.id).padStart(4, "0");
+  const issued = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const evDate = r.date ? fmtDate(r.date) : "";
+  const tr = timeRange(r.start_time, r.end_time);
+  const detail = [r.event_type ? esc(r.event_type) : "", evDate, tr, r.guest_count != null ? `${r.guest_count} guests` : ""].filter(Boolean).join(" · ");
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice ${no} — ${esc(r.client_name || CAFE.name)}</title>
+<style>
+  :root{--ink:#2b2318;--soft:#8a7560;--rust:#b5491f;--rust-dark:#8f3715;--cream:#faf5ee;--line:#e7dccd;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#fff;}
+  body{font-family:Georgia,'Times New Roman',serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .sheet{max-width:720px;margin:0 auto;padding:40px 44px;}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;}
+  .biz .name{font-size:30px;font-weight:700;letter-spacing:.5px;color:var(--rust-dark);line-height:1;}
+  .biz .tag{font-size:13px;color:var(--soft);font-style:italic;margin-top:3px;}
+  .biz .meta{font-size:11.5px;color:var(--soft);margin-top:12px;line-height:1.55;}
+  .inv{text-align:right;white-space:nowrap;}
+  .inv h1{font-size:26px;letter-spacing:5px;margin:0;font-weight:400;color:var(--ink);}
+  .inv .l{font-size:12.5px;margin-top:8px;color:var(--soft);}
+  .inv .l b{color:var(--rust-dark);letter-spacing:.5px;}
+  .rule{height:3px;background:var(--rust);margin-top:20px;border-radius:2px;}
+  .parties{display:flex;justify-content:space-between;gap:24px;margin-top:22px;font-size:13px;line-height:1.5;}
+  .lbl{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--soft);margin-bottom:5px;font-family:Arial,Helvetica,sans-serif;}
+  .who{font-size:16px;font-weight:700;}
+  table{width:100%;border-collapse:collapse;margin-top:26px;font-size:13.5px;}
+  th{text-align:left;font-family:Arial,Helvetica,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--soft);border-bottom:2px solid var(--line);padding:0 0 8px;}
+  th.amt,td.amt{text-align:right;font-variant-numeric:tabular-nums;}
+  td{padding:14px 0;border-bottom:1px solid var(--line);vertical-align:top;}
+  td .desc{font-weight:700;font-size:14.5px;}
+  td .sub{font-size:12px;color:var(--soft);margin-top:4px;}
+  .totals{margin:18px 0 0 auto;width:300px;font-size:13.5px;}
+  .totals .row{display:flex;justify-content:space-between;padding:6px 2px;}
+  .totals .row span:last-child{font-variant-numeric:tabular-nums;}
+  .due{margin-top:8px;background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:13px 15px;display:flex;justify-content:space-between;align-items:center;}
+  .due .k{font-size:11.5px;text-transform:uppercase;letter-spacing:1px;font-family:Arial,Helvetica,sans-serif;color:var(--rust-dark);}
+  .due .v{font-size:22px;font-weight:700;color:var(--rust-dark);font-variant-numeric:tabular-nums;}
+  .stamp{display:inline-block;margin-top:16px;padding:6px 15px;border-radius:999px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;}
+  .stamp.paid{background:#dff0e0;color:#1e7d34;}
+  .stamp.free{background:#ece2fb;color:#6b43b8;}
+  .pay{margin-top:30px;border-top:1px solid var(--line);padding-top:18px;}
+  .pay .acct{font-size:14.5px;line-height:1.5;}
+  .pay .acct b{font-size:21px;letter-spacing:1px;color:var(--rust-dark);font-variant-numeric:tabular-nums;}
+  .pay .note{font-size:12px;color:var(--soft);margin-top:9px;font-style:italic;}
+  .foot{margin-top:30px;text-align:center;font-size:12px;color:var(--soft);}
+  @media print{.sheet{max-width:none;padding:0;}@page{size:A4;margin:16mm;}}
+</style></head>
+<body><div class="sheet">
+  <div class="top">
+    <div class="biz">
+      <div class="name">${esc(CAFE.name)}</div>
+      <div class="tag">${esc(CAFE.tagline)}</div>
+      <div class="meta">${esc(CAFE.address)}<br>${esc(CAFE.phones)}<br>${esc(CAFE.website)}</div>
+    </div>
+    <div class="inv">
+      <h1>INVOICE</h1>
+      <div class="l">No. <b>${no}</b></div>
+      <div class="l">Issued ${esc(issued)}</div>
+    </div>
+  </div>
+  <div class="rule"></div>
+  <div class="parties">
+    <div><div class="lbl">Billed to</div><div class="who">${esc(r.client_name || "—")}</div>${r.phone ? `<div>${esc(r.phone)}</div>` : ""}</div>
+    <div style="text-align:right"><div class="lbl">Event date</div><div class="who">${esc(evDate || "—")}</div>${tr ? `<div>${esc(tr)}</div>` : ""}</div>
+  </div>
+  <table>
+    <thead><tr><th>Description</th><th class="amt">Amount</th></tr></thead>
+    <tbody><tr>
+      <td><div class="desc">Space hire — ${esc(r.space || "venue")}</div>${detail ? `<div class="sub">${detail}</div>` : ""}</td>
+      <td class="amt">${money(fee)}</td>
+    </tr></tbody>
+  </table>
+  <div class="totals">
+    <div class="row"><span>Space hire</span><span>${money(fee)}</span></div>
+    ${dep > 0 ? `<div class="row"><span>Deposit received</span><span>−${money(dep)}</span></div>` : ""}
+    <div class="due"><span class="k">Balance due</span><span class="v">${money(bal)}</span></div>
+  </div>
+  ${paid ? `<div class="stamp paid">✓ PAID IN FULL</div>` : ""}
+  ${free ? `<div class="stamp free">COMPLIMENTARY EVENT</div>` : ""}
+  ${bal > 0 ? `<div class="pay">
+    <div class="lbl">Kindly pay the balance into</div>
+    <div class="acct"><b>${esc(BANK.account)}</b><br>${esc(BANK.name)} · ${esc(BANK.bank)}</div>
+    <div class="note">Please send evidence of payment. Payment confirms your booking.</div>
+  </div>` : ""}
+  <div class="foot">Thank you for choosing ${esc(CAFE.name)}.</div>
+</div></body></html>`;
+}
+
+// Open the invoice in a hidden iframe and fire the browser's print dialog, so
+// it can be saved as a PDF or printed. Iframe (not a popup) dodges blockers.
+function printInvoice(r) {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+  document.body.appendChild(frame);
+  const w = frame.contentWindow;
+  const d = w.document;
+  d.open();
+  d.write(invoiceHtml(r));
+  d.close();
+  const drop = () => { if (document.body.contains(frame)) frame.remove(); };
+  w.onafterprint = () => setTimeout(drop, 500);
+  setTimeout(() => { try { w.focus(); w.print(); } catch { drop(); } }, 300);
+  setTimeout(drop, 60000); // safety net if the dialog never fires onafterprint
+}
+
 const BLANK = {
   date: "", client_name: "", phone: "", event_type: "", space: "Front lawn",
   hfia_approved: "na", guest_count: "", start_time: "", end_time: "",
@@ -282,8 +413,9 @@ export default function SpaceBookings() {
             <label style={label}>Notes</label>
             <textarea value={form.notes} onChange={set("notes")} style={{ ...field, minHeight: 56, resize: "vertical" }} placeholder="Anything to remember…" />
           </div>
-          <div style={{ marginTop: 12, display: "flex", gap: 10 }}>
+          <div style={{ marginTop: 12, display: "flex", gap: 10, alignItems: "center" }}>
             <button className="log-btn" onClick={save} disabled={saving}>{saving ? "Saving…" : editingId ? "Save changes" : "Add booking"}</button>
+            {editingId && <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => printInvoice({ ...toPayload(form), id: editingId })}>Invoice</button>}
             <button className="link-btn" onClick={closeForm}>Cancel</button>
           </div>
         </div>
@@ -465,6 +597,8 @@ function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId,
           </span>
         ) : (
           <>
+            <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => printInvoice(r)}>Invoice</button>
+            {"   "}
             <button className="link-btn" onClick={() => onEdit(r)}>Edit</button>
             {"   "}
             <button className="link-btn" style={{ color: "var(--ink-soft)" }} onClick={() => setConfirmingId(r.id)}>Delete</button>
