@@ -286,6 +286,7 @@ export default function SpaceBookings() {
   const [cursor, setCursor] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [selected, setSelected] = useState(todayIso);
   const [showSummary, setShowSummary] = useState(false);
+  const [invoiceRow, setInvoiceRow] = useState(null); // booking shown in the invoice preview
 
   useEffect(() => {
     posApi.spaceBookings().then(setRows).catch((e) => setError(e.message));
@@ -462,8 +463,7 @@ export default function SpaceBookings() {
           </div>
           <div style={{ marginTop: 12, display: "flex", gap: 10, alignItems: "center" }}>
             <button className="log-btn" onClick={save} disabled={saving}>{saving ? "Saving…" : editingId ? "Save changes" : "Add booking"}</button>
-            {editingId && <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => downloadInvoice({ ...toPayload(form), id: editingId })}>⤓ Download invoice</button>}
-            {editingId && <button className="link-btn" style={{ color: "var(--rust-dark)" }} onClick={() => printInvoice({ ...toPayload(form), id: editingId })}>Print</button>}
+            {editingId && <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => setInvoiceRow({ ...toPayload(form), id: editingId })}>Invoice</button>}
             <button className="link-btn" onClick={closeForm}>Cancel</button>
           </div>
         </div>
@@ -537,13 +537,13 @@ export default function SpaceBookings() {
               <div className="empty-note">No bookings on this day.</div>
             ) : (
               selectedList.map((r) => (
-                <BookingCard key={r.id} r={r} onEdit={openEdit} onStatus={quickStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={remove} />
+                <BookingCard key={r.id} r={r} onEdit={openEdit} onStatus={quickStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={remove} onInvoice={setInvoiceRow} />
               ))
             )}
           </div>
         </>
       ) : (
-        <ListView rows={rows} todayIso={todayIso} onEdit={openEdit} onStatus={quickStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={remove} />
+        <ListView rows={rows} todayIso={todayIso} onEdit={openEdit} onStatus={quickStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={remove} onInvoice={setInvoiceRow} />
       )}
 
       {/* monthly summary (collapsible) */}
@@ -580,20 +580,40 @@ export default function SpaceBookings() {
           )}
         </div>
       )}
+
+      {invoiceRow && (
+        <div onClick={() => setInvoiceRow(null)}
+          style={{ position: "fixed", inset: 0, background: "rgba(24,14,10,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 14, zIndex: 1000 }}>
+          <div onClick={(e) => e.stopPropagation()}
+            style={{ background: "#fff", borderRadius: 14, width: "min(760px, 100%)", maxHeight: "92vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 24px 64px rgba(0,0,0,0.4)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "11px 16px", borderBottom: "1px solid var(--line)" }}>
+              <strong style={{ fontSize: 15 }}>Invoice preview</strong>
+              <button className="link-btn" onClick={() => setInvoiceRow(null)} style={{ fontSize: 22, lineHeight: 1, padding: "0 6px" }} aria-label="Close">×</button>
+            </div>
+            <iframe title="Invoice preview" srcDoc={invoiceHtml(invoiceRow)}
+              style={{ width: "100%", height: "66vh", minHeight: 320, border: "none", background: "#fff" }} />
+            <div style={{ display: "flex", gap: 10, padding: "12px 16px", borderTop: "1px solid var(--line)", justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button className="link-btn" onClick={() => setInvoiceRow(null)}>Close</button>
+              <button className="link-btn" style={{ color: "#c23f68", fontWeight: 700, border: "1px solid #f0cdd6", borderRadius: 8, padding: "7px 14px" }} onClick={() => printInvoice(invoiceRow)}>Print</button>
+              <button className="log-btn" style={{ background: "#c23f68" }} onClick={() => downloadInvoice(invoiceRow)}>⤓ Download</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function ListView({ rows, todayIso, onEdit, onStatus, confirmingId, setConfirmingId, onRemove }) {
+function ListView({ rows, todayIso, onEdit, onStatus, confirmingId, setConfirmingId, onRemove, onInvoice }) {
   const upcoming = rows.filter((r) => r.date >= todayIso).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const past = rows.filter((r) => r.date < todayIso).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   if (rows.length === 0) return <div className="empty-note" style={{ marginTop: 12 }}>No bookings yet.</div>;
   return (
     <div style={{ marginTop: 12 }}>
       {upcoming.length > 0 && <SectionLabel>Upcoming</SectionLabel>}
-      {upcoming.map((r) => <BookingCard key={r.id} r={r} onEdit={onEdit} onStatus={onStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={onRemove} />)}
+      {upcoming.map((r) => <BookingCard key={r.id} r={r} onEdit={onEdit} onStatus={onStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={onRemove} onInvoice={onInvoice} />)}
       {past.length > 0 && <SectionLabel>Past</SectionLabel>}
-      {past.map((r) => <BookingCard key={r.id} r={r} past onEdit={onEdit} onStatus={onStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={onRemove} />)}
+      {past.map((r) => <BookingCard key={r.id} r={r} past onEdit={onEdit} onStatus={onStatus} confirmingId={confirmingId} setConfirmingId={setConfirmingId} onRemove={onRemove} onInvoice={onInvoice} />)}
     </div>
   );
 }
@@ -604,7 +624,7 @@ function SectionLabel({ children }) {
   );
 }
 
-function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId, onRemove }) {
+function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId, onRemove, onInvoice }) {
   const tint = STATUS_TINT[r.status] || STATUS_TINT.inquired;
   const hfia = HFIA_BADGE[r.hfia_approved];
   return (
@@ -645,9 +665,7 @@ function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId,
           </span>
         ) : (
           <>
-            <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => downloadInvoice(r)}>⤓ Invoice</button>
-            {"   "}
-            <button className="link-btn" style={{ color: "var(--rust-dark)" }} onClick={() => printInvoice(r)}>Print</button>
+            <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => onInvoice(r)}>Invoice</button>
             {"   "}
             <button className="link-btn" onClick={() => onEdit(r)}>Edit</button>
             {"   "}
