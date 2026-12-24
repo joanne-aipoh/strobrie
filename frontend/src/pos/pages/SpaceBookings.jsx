@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { toPng } from "html-to-image";
 import { posApi } from "../posApi.js";
 
 const SPACES = ["Front lawn", "Indoor space", "Green Patio", "Other"];
@@ -90,7 +91,7 @@ function invoiceHtml(r) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invoice ${no} — ${esc(r.client_name || CAFE.name)}</title>
 <style>
-  :root{--ink:#2b2318;--soft:#8a7560;--rust:#b5491f;--rust-dark:#8f3715;--cream:#faf5ee;--line:#e7dccd;}
+  :root{--ink:#2c201a;--soft:#8a7560;--rust:#c23f68;--rust-dark:#a83257;--cream:#fbe6dd;--line:#e7dccd;}
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;background:#fff;}
   body{font-family:Georgia,'Times New Roman',serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -186,6 +187,36 @@ function printInvoice(r) {
   w.onafterprint = () => setTimeout(drop, 500);
   setTimeout(() => { try { w.focus(); w.print(); } catch { drop(); } }, 300);
   setTimeout(drop, 60000); // safety net if the dialog never fires onafterprint
+}
+
+// Render the invoice in an offscreen iframe and save it as a PNG (one tap, no
+// print dialog — easy to send on WhatsApp). Falls back to print if the browser
+// can't rasterise it (html-to-image is flaky on a few tablet browsers).
+async function downloadInvoice(r) {
+  const no = "SB-" + String(r.id).padStart(4, "0");
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:760px;height:1400px;border:0;background:#fff;";
+  document.body.appendChild(frame);
+  const d = frame.contentWindow.document;
+  d.open();
+  d.write(invoiceHtml(r));
+  d.close();
+  try {
+    await new Promise((res) => setTimeout(res, 250)); // let layout settle
+    const node = d.querySelector(".sheet");
+    const dataUrl = await toPng(node, { pixelRatio: 2, backgroundColor: "#ffffff", width: node.offsetWidth, height: node.offsetHeight });
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `invoice-${no}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch {
+    printInvoice(r); // always-works fallback
+  } finally {
+    setTimeout(() => { if (document.body.contains(frame)) frame.remove(); }, 500);
+  }
 }
 
 const BLANK = {
@@ -431,7 +462,8 @@ export default function SpaceBookings() {
           </div>
           <div style={{ marginTop: 12, display: "flex", gap: 10, alignItems: "center" }}>
             <button className="log-btn" onClick={save} disabled={saving}>{saving ? "Saving…" : editingId ? "Save changes" : "Add booking"}</button>
-            {editingId && <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => printInvoice({ ...toPayload(form), id: editingId })}>Invoice</button>}
+            {editingId && <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => downloadInvoice({ ...toPayload(form), id: editingId })}>⤓ Download invoice</button>}
+            {editingId && <button className="link-btn" style={{ color: "var(--rust-dark)" }} onClick={() => printInvoice({ ...toPayload(form), id: editingId })}>Print</button>}
             <button className="link-btn" onClick={closeForm}>Cancel</button>
           </div>
         </div>
@@ -613,7 +645,9 @@ function BookingCard({ r, past, onEdit, onStatus, confirmingId, setConfirmingId,
           </span>
         ) : (
           <>
-            <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => printInvoice(r)}>Invoice</button>
+            <button className="link-btn" style={{ color: "var(--rust-dark)", fontWeight: 700 }} onClick={() => downloadInvoice(r)}>⤓ Invoice</button>
+            {"   "}
+            <button className="link-btn" style={{ color: "var(--rust-dark)" }} onClick={() => printInvoice(r)}>Print</button>
             {"   "}
             <button className="link-btn" onClick={() => onEdit(r)}>Edit</button>
             {"   "}
