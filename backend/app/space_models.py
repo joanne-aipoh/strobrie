@@ -29,6 +29,6 @@ class SpaceBooking(Base):
     end_time: Mapped[str | None] = mapped_column(String(5), default=None)
     space_fee: Mapped[int] = mapped_column(Integer, default=0)
     deposit_paid: Mapped[int] = mapped_column(Integer, default=0)
-    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | paid
+    status: Mapped[str] = mapped_column(String(20), default="inquired")  # inquired | invoice_sent | deposited | paid | free
     notes: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
