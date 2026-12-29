@@ -168,7 +168,11 @@ Blended Caramel|7500|D|Caramel popcorn syrup with vanilla ice cream, whipped cre
 Chocolate Latte|7200|D|Creamy cocoa made with melted chocolate, milk or dark
 Matcha Latte|7200|D|Matcha green tea blended with milk
 Strawberry Matcha (seasonal)|7500|D|Strawberry sauce layered with milk and topped with matcha
-Mango Matcha (seasonal)|7400|D|Mango sauce layered with milk and topped with matcha`]]],
+Mango Matcha (seasonal)|7400|D|Mango sauce layered with milk and topped with matcha`],
+['ube','Ube drinks',`Ube Latte|6500|D
+Ube Matcha|7500|D
+Ube Chocolate|10500|D
+Ube White Mocha|10500|D`]]],
 ['Tea, juice and shakes',[
 ['hot-tea','Hot tea',`Tea Bag Selection|3900|D|Choose from our tea selection, served with honey or sugar
 Honey Ginger Lemon Tea|4500|D|Choose your teabag, served with ginger, honey and lemon slices`],
@@ -335,7 +339,7 @@ const GROUPS=MENU.map(([name,secs])=>({name,secs:secs.map(([id,title,t])=>({id,t
 const SECS=GROUPS.flatMap(g=>g.secs);
 // New menu sections. Saved as items of picks/_sec: n name, o order, x deleted. An item's own choice is its field g.
 const NEW=[['breakfast','All Day Breakfast'],['lunch','Lunch'],['appetizers','Appetizers'],['drinks','Drinks'],['coffee','Coffee'],['baked','Baked'],['all-day','All Day Menu'],['preorder','Preorder']];
-const START={breakfast:'pancakes french-toast waffles crepes eggs breakfast-sandwiches',lunch:'burgers wraps pasta',appetizers:'evening wings fries',drinks:'hot-tea iced-tea smoothies milkshakes juices lemonades mocktails cocktails shots beer schweppes',coffee:'hot-coffee iced-coffee iced-brews ice-blended not-coffee',baked:'cupcakes slices mini-cakes tubs mini-cheesecakes loaves brownies cookies rolls whole-cakes cheesecakes','all-day':'kids sides',preorder:'preorder'};
+const START={breakfast:'pancakes french-toast waffles crepes eggs breakfast-sandwiches',lunch:'burgers wraps pasta',appetizers:'evening wings fries',drinks:'hot-tea iced-tea smoothies milkshakes juices lemonades mocktails cocktails shots beer schweppes',coffee:'hot-coffee iced-coffee iced-brews ice-blended not-coffee ube',baked:'cupcakes slices mini-cakes tubs mini-cheesecakes loaves brownies cookies rolls whole-cakes cheesecakes','all-day':'kids sides',preorder:'preorder'};
 const START_OF=Object.fromEntries(Object.entries(START).flatMap(([g,l])=>l.split(' ').map(x=>[x,g])));
 const ST={keep:'Keep',maybe:'Maybe',drop:'Drop'};
 let base={},pend={},exists={},ready=false,db=null,busy=false,mode='wait';
